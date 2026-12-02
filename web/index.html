@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RailCompanion — Travel Smart. Travel Better.</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ====================================================================
+       PAGE 1: LOGIN VIEW
+       ==================================================================== -->
+  <section id="view-login" class="view login-page-wrapper active">
+    <div class="login-card-container">
+      
+      <!-- Brand Logo & Header -->
+      <div class="login-brand-header">
+        <!-- SVG Train Emblem -->
+        <svg class="brand-emblem-svg" viewBox="0 0 140 85" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Dynamic Orange Speed Swoosh -->
+          <path d="M15 65C45 68 85 58 128 42C95 50 55 58 20 62L15 65Z" fill="#E88D14"/>
+          <path d="M25 72C60 74 95 62 135 48C100 58 65 68 30 70L25 72Z" fill="#E88D14" opacity="0.7"/>
+          <!-- Modern Bullet Train Nose & Body -->
+          <path d="M35 52C45 28 70 12 105 10C118 9 125 15 125 15L132 30C132 30 115 36 90 42C65 48 45 51 35 52Z" fill="#0E2A47"/>
+          <path d="M42 48C50 32 70 20 98 17C108 16 115 20 115 20L120 28C120 28 105 32 85 38C65 43 50 46 42 48Z" fill="#2563EB"/>
+          <!-- Windows -->
+          <rect x="75" y="22" width="10" height="6" rx="1.5" fill="#FFFFFF"/>
+          <rect x="90" y="20" width="10" height="6" rx="1.5" fill="#FFFFFF"/>
+          <rect x="105" y="18" width="8" height="6" rx="1.5" fill="#FFFFFF"/>
+        </svg>
+
+        <h1 class="brand-title">RailCompanion</h1>
+        <div class="brand-tagline-wrapper">
+          <span class="brand-tagline-line"></span>
+          <span class="brand-tagline">Travel Smart. Travel Better.</span>
+          <span class="brand-tagline-line right"></span>
+        </div>
+      </div>
+
+      <!-- Card Form Body -->
+      <div class="login-card-body">
+        <!-- Passenger vs Coach Assistant Login Switcher -->
+        <div class="login-role-tabs">
+          <button type="button" id="tab-role-passenger" class="btn-role-tab active">👤 Passenger Login</button>
+          <button type="button" id="tab-role-assistant" class="btn-role-tab">🪪 Coach Assistant Login</button>
+        </div>
+
+        <div class="form-title-group">
+          <h2 id="login-heading" class="form-main-heading">Login to Your Account</h2>
+          <p id="login-subheading" class="form-sub-heading">Continue your rail journey with ease</p>
+        </div>
+
+        <form id="login-form">
+          <!-- Username / Mobile Field -->
+          <div class="input-group">
+            <div class="input-field-wrapper">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input type="text" id="login-username" class="input-control" placeholder="Username / Mobile Number" value="Priya Singh" required autocomplete="username">
+            </div>
+          </div>
+
+          <!-- Password Field -->
+          <div class="input-group">
+            <div class="input-field-wrapper">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <input type="password" id="login-password" class="input-control" placeholder="Password" value="passenger123" required autocomplete="current-password">
+              <button type="button" id="btn-toggle-pwd" class="btn-toggle-pwd" aria-label="Toggle password visibility">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Aux Row: Remember Me & Forgot -->
+          <div class="login-aux-row">
+            <label class="remember-label">
+              <input type="checkbox" class="remember-checkbox" checked>
+              <span>Remember Me</span>
+            </label>
+            <a href="#" class="forgot-link" onclick="alert('Demo Mode: Click any Persona button below to auto-login!'); return false;">Forgot Password?</a>
+          </div>
+
+          <!-- Primary Submit Button -->
+          <button type="submit" class="btn-primary-navy">
+            <span>Login</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </form>
+
+        <!-- OR Divider -->
+        <div class="or-divider-row">
+          <span class="divider-line"></span>
+          <span class="or-label">OR</span>
+          <span class="divider-line"></span>
+        </div>
+
+        <!-- IRCTC Auth Button -->
+        <button type="button" id="btn-irctc-login" class="btn-secondary-irctc">
+          <!-- IRCTC Emblem Icon -->
+          <svg class="irctc-emblem-icon" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="#0E2A47" stroke-width="2"/>
+            <path d="M12 4V20M4 12H20" stroke="#E88D14" stroke-width="1.5"/>
+            <circle cx="12" cy="12" r="4" fill="#0E2A47"/>
+          </svg>
+          <span>Login with IRCTC</span>
+        </button>
+
+        <!-- Quick 1-Click Demo Personas -->
+        <div id="demo-passenger-box" class="demo-personas-box">
+          <div class="demo-personas-title">
+            <span>⚡ 1-Click Demo Passenger Profiles:</span>
+          </div>
+          <div class="demo-pills-row">
+            <button type="button" class="btn-persona-pill" data-persona="priya">👩 Priya Singh (Coach S1-2)</button>
+            <button type="button" class="btn-persona-pill" data-persona="ramesh">👴 Ramesh (Senior, S1-3)</button>
+            <button type="button" class="btn-persona-pill" data-persona="ankit">👨 Ankit (Coach S1-1)</button>
+          </div>
+        </div>
+
+        <!-- Quick 1-Click Coach Assistant Profiles (Shown when Assistant Login tab is active) -->
+        <div id="demo-assistant-box" class="demo-personas-box" style="display:none;">
+          <div class="demo-personas-title">
+            <span>🪪 1-Click Coach Assistant Duty Profiles:</span>
+          </div>
+          <div class="demo-pills-row">
+            <button type="button" class="btn-persona-pill" data-assistant="rajesh">🧑‍✈️ Rajesh Kumar (Coach S1)</button>
+            <button type="button" class="btn-persona-pill" data-assistant="akash">🧑‍✈️ Akash Sharma (Coach B1)</button>
+          </div>
+        </div>
+
+        <!-- Register Link -->
+        <div class="login-card-footer">
+          <span>New to RailCompanion? </span>
+          <a href="#" class="register-link" onclick="alert('Registration open! Click any Persona to try the live demo.'); return false;">Register Now</a>
+        </div>
+      </div>
+
+      <!-- Bottom Navy Strip -->
+      <div class="login-bottom-navy-bar">
+        <span>Indian Railways &nbsp;|&nbsp; Safe • Smart • Together</span>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ====================================================================
+       PAGE 2: SERVICES DASHBOARD VIEW (After Login)
+       ==================================================================== -->
+  <section id="view-services" class="view services-page-wrapper">
+    
+    <!-- Top Dark Navy Navigation Bar -->
+    <header class="dashboard-navbar">
+      <div class="nav-left-brand" onclick="showView('view-services')">
+        <svg class="nav-brand-logo" viewBox="0 0 140 85" fill="none">
+          <path d="M15 65C45 68 85 58 128 42C95 50 55 58 20 62L15 65Z" fill="#E88D14"/>
+          <path d="M35 52C45 28 70 12 105 10C118 9 125 15 125 15L132 30C132 30 115 36 90 42C65 48 45 51 35 52Z" fill="#FFFFFF"/>
+          <path d="M42 48C50 32 70 20 98 17C108 16 115 20 115 20L120 28C120 28 105 32 85 38C65 43 50 46 42 48Z" fill="#60A5FA"/>
+        </svg>
+        <span class="nav-brand-name">RailCompanion</span>
+      </div>
+
+      <div class="nav-center-trip">
+        <span class="nav-trip-divider"></span>
+        <span id="nav-trip-info" class="nav-trip-badge">Active Trip: Train 18102 | Coach S1-2</span>
+      </div>
+
+      <div class="nav-right-user">
+        <button class="btn-user-profile" title="Passenger Profile">
+          <span id="nav-user-name">Priya</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </button>
+        <button id="btn-logout" class="btn-logout" title="Sign out">Logout</button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="dashboard-main-content">
+      
+      <!-- Welcome Hero Banner with Live Trip Status -->
+      <div class="welcome-hero-banner">
+        <!-- Soft Misty Mountain Horizon on Bottom-Left -->
+        <svg class="hero-mountain-backdrop" viewBox="0 0 600 90" fill="none" preserveAspectRatio="none">
+          <path d="M0 40C70 55 150 68 260 76C370 84 480 82 600 88V90H0V40Z" fill="#A5C0DE"/>
+          <path d="M0 62C95 72 190 80 310 85C410 89 510 87 600 90H0V62Z" fill="#7FA4CC" opacity="0.65"/>
+        </svg>
+        <div class="welcome-text-column">
+          <div class="welcome-title-row">
+            <span class="welcome-wave">👋</span>
+            <h2 id="welcome-heading" class="welcome-heading">Welcome back, Priya.</h2>
+          </div>
+
+          <!-- Live Status Strip -->
+          <div class="live-status-pill-strip">
+            <div class="status-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="#0E2A47">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+              </svg>
+              <div class="status-stop-stack">
+                <span class="status-stop-label">Upcoming Stop:</span>
+                <strong id="hero-upcoming-stop" class="bold-station">Kanpur Central (CNB)</strong>
+              </div>
+            </div>
+
+            <span class="status-dot-separator"></span>
+
+            <div class="status-item">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Speed: <strong id="hero-speed">95 km/h</strong></span>
+            </div>
+
+            <span class="status-dot-separator"></span>
+
+            <div class="on-time-tag">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#249653">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M9 12l2 2 4-4" stroke="#FFFFFF" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>On-Time</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scenic Vande Bharat Train Illustration on Right -->
+        <img src="/static/img/hero-train.jpg" alt="Vande Bharat Express" class="welcome-train-img">
+      </div>
+
+      <!-- Section Divider: Choose a Service -->
+      <div class="section-divider-header">
+        <span class="section-divider-line"></span>
+        <h3 class="section-divider-title">Choose a Service</h3>
+        <span class="section-divider-line"></span>
+      </div>
+
+      <!-- 4 Bento Feature Cards (2x2 Grid) -->
+      <div class="services-bento-grid">
+        
+        <!-- Feature 1: SplitRoute Engine -->
+        <div class="service-card card-splitroute">
+          <span class="service-badge badge-popular">★ Popular</span>
+          <!-- Detailed Misty Skyline + Train Watermark -->
+          <svg class="service-card-svg-wm" viewBox="0 0 240 120" fill="none">
+            <defs>
+              <linearGradient id="wmFade1" x1="0" y1="0" x2="240" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#5B7898" stop-opacity="0"/>
+                <stop offset="35%" stop-color="#5B7898" stop-opacity="0.7"/>
+                <stop offset="100%" stop-color="#3B597A" stop-opacity="1"/>
+              </linearGradient>
+            </defs>
+            <!-- Misty City Domes & Skyline -->
+            <path d="M25 98V74H38V98M52 98V56L58 46L64 56V98M82 98V66C82 54 98 54 98 66V98M106 98V48H116V98M124 98V68H136V98" fill="url(#wmFade1)" opacity="0.5"/>
+            <!-- Passenger Train Passing on Tracks -->
+            <path d="M120 92L218 68C230 65 238 72 238 84V98H120V92Z" fill="url(#wmFade1)"/>
+            <rect x="138" y="84" width="14" height="7" rx="1" fill="#FFFFFF" opacity="0.8"/>
+            <rect x="156" y="80" width="14" height="7" rx="1" fill="#FFFFFF" opacity="0.8"/>
+            <rect x="174" y="76" width="14" height="7" rx="1" fill="#FFFFFF" opacity="0.8"/>
+            <rect x="192" y="72" width="14" height="7" rx="1" fill="#FFFFFF" opacity="0.8"/>
+            <polygon points="212,69 228,67 232,76 212,78" fill="#FFFFFF" opacity="0.85"/>
+            <line x1="20" y1="102" x2="240" y2="100" stroke="#476688" stroke-width="2"/>
+            <line x1="10" y1="108" x2="240" y2="105" stroke="#476688" stroke-width="1.2"/>
+          </svg>
+          <div class="service-card-top">
+            <div class="service-icon-box">
+              <!-- Colorful Folded Route Map with Red Pin SVG -->
+              <svg class="service-icon-svg" viewBox="0 0 64 64" fill="none">
+                <path d="M8 18L24 12L40 18L56 12V48L40 54L24 48L8 54V18Z" fill="#BFDBFE" stroke="#1D4ED8" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M24 12V48L8 54V18L24 12Z" fill="#93C5FD"/>
+                <path d="M40 18V54L56 48V12L40 18Z" fill="#60A5FA"/>
+                <!-- Green Terrain & Route Path -->
+                <path d="M12 42L24 38L36 44L50 34" stroke="#16A34A" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 3"/>
+                <circle cx="13" cy="42" r="3" fill="#16A34A"/>
+                <!-- Vibrant Red Location Pin -->
+                <path d="M42 20C42 13.5 36.8 9 31.5 9C26.2 9 21 13.5 21 20C21 27.5 31.5 38 31.5 38C31.5 38 42 27.5 42 20Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.5"/>
+                <circle cx="31.5" cy="19.5" r="4" fill="#FFFFFF"/>
+              </svg>
+            </div>
+            <div class="service-meta">
+              <h4 class="service-title">Find Your Route</h4>
+              <p class="service-desc">Find direct & connected routes.</p>
+            </div>
+          </div>
+          <div class="service-card-bottom">
+            <button class="btn-card-action" data-service-target="splitroute">
+              <span>Open</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Feature 2: BerthSwap Lounge -->
+        <div class="service-card card-berthswap">
+          <span class="service-badge badge-recommended">★ Recommended</span>
+          <!-- Faded Watermark Image -->
+          <img src="/static/img/wm-berthswap.jpg" alt="" class="service-card-watermark">
+          <div class="service-card-top">
+            <div class="service-icon-box">
+              <!-- Realistic Colorful 2-Tier Railway Sleeper Berth + Swap Icon -->
+              <svg class="service-icon-svg" viewBox="0 0 64 64" fill="none">
+                <!-- Coach Wall Panel -->
+                <rect x="8" y="10" width="48" height="44" rx="6" fill="#E0EDFB" stroke="#1E3A8A" stroke-width="2"/>
+                <!-- Upper Sleeper Berth (Teal/Blue Cushion + White Pillow) -->
+                <rect x="12" y="21" width="32" height="6" rx="2" fill="#0284C7"/>
+                <rect x="14" y="16" width="10" height="5" rx="2" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+                <path d="M12 27H44" stroke="#0F2C59" stroke-width="2"/>
+                <!-- Lower Sleeper Berth (Warm Gold/Amber Blanket + Pillow) -->
+                <rect x="12" y="40" width="32" height="7" rx="2" fill="#D97706"/>
+                <rect x="14" y="35" width="10" height="5" rx="2" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+                <path d="M12 47H44" stroke="#0F2C59" stroke-width="2"/>
+                <!-- Metallic Berth Ladder / Guard Rail -->
+                <line x1="36" y1="21" x2="36" y2="47" stroke="#334155" stroke-width="2"/>
+                <line x1="33" y1="31" x2="39" y2="31" stroke="#334155" stroke-width="2"/>
+                <!-- Colorful Swap Arrows Badge on Right -->
+                <circle cx="48" cy="34" r="10" fill="#102D4B" stroke="#FFFFFF" stroke-width="1.5"/>
+                <path d="M44 31H52M52 31L49.5 28.5M52 31L49.5 33.5" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M52 37H44M44 37L46.5 34.5M44 37L46.5 39.5" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="service-meta">
+              <h4 class="service-title">Berth Swap</h4>
+              <p class="service-desc">Exchange your berth politely with fellow passengers.</p>
+            </div>
+          </div>
+          <div class="service-card-bottom">
+            <button class="btn-card-action" data-service-target="berthswap">
+              <span>Open</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Feature 3: Coach Assistance -->
+        <div class="service-card card-coachassist">
+          <!-- Detailed Misty Approaching Train Watermark -->
+          <svg class="service-card-svg-wm" viewBox="0 0 240 120" fill="none">
+            <defs>
+              <linearGradient id="wmFade3" x1="0" y1="0" x2="240" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#5B7898" stop-opacity="0"/>
+                <stop offset="30%" stop-color="#5B7898" stop-opacity="0.75"/>
+                <stop offset="100%" stop-color="#2E4B6C" stop-opacity="1"/>
+              </linearGradient>
+            </defs>
+            <!-- Distant Coaches -->
+            <path d="M35 102L178 48C194 42 212 52 218 72L216 94L35 106V102Z" fill="url(#wmFade3)"/>
+            <!-- Front Nose & Windshield -->
+            <path d="M178 48C198 42 216 56 220 78C222 88 214 96 202 96L172 98L178 48Z" fill="#2E4B6C" opacity="0.85"/>
+            <polygon points="184,56 206,58 212,73 184,74" fill="#FFFFFF" opacity="0.88"/>
+            <!-- Side Windows -->
+            <polygon points="82,92 96,87 96,94 82,98" fill="#FFFFFF" opacity="0.75"/>
+            <polygon points="102,84 116,79 116,86 102,90" fill="#FFFFFF" opacity="0.75"/>
+            <polygon points="122,76 136,71 136,78 122,82" fill="#FFFFFF" opacity="0.75"/>
+            <polygon points="142,68 156,63 156,70 142,74" fill="#FFFFFF" opacity="0.75"/>
+            <polygon points="162,60 174,56 174,63 162,67" fill="#FFFFFF" opacity="0.75"/>
+            <!-- Perspective Tracks -->
+            <line x1="15" y1="112" x2="240" y2="102" stroke="#476688" stroke-width="2"/>
+            <line x1="30" y1="118" x2="240" y2="109" stroke="#476688" stroke-width="1.5"/>
+          </svg>
+          <div class="service-card-top">
+            <div class="service-icon-box">
+              <!-- Colorful Railway Officer / Coach Assistant SVG -->
+              <svg class="service-icon-svg" viewBox="0 0 64 64" fill="none">
+                <!-- Officer Cap -->
+                <path d="M16 17L32 9L48 17L44 23H20L16 17Z" fill="#102D4B"/>
+                <rect x="19" y="21" width="26" height="3.5" fill="#F59E0B"/>
+                <circle cx="32" cy="15.5" r="2.5" fill="#FBBF24"/>
+                <!-- Face & Smile -->
+                <circle cx="32" cy="31" r="9.5" fill="#F3C69F"/>
+                <circle cx="28.5" cy="30" r="1.2" fill="#102D4B"/>
+                <circle cx="35.5" cy="30" r="1.2" fill="#102D4B"/>
+                <path d="M29.5 34C31 35.5 33 35.5 34.5 34" stroke="#9A5B32" stroke-width="1.5" stroke-linecap="round"/>
+                <!-- Uniform, Tie & Gold Badge -->
+                <path d="M15 54C15 44 22 40 32 40C42 40 49 44 49 54V56H15V54Z" fill="#1E3A8A"/>
+                <polygon points="32,40 27.5,48 32,55 36.5,48" fill="#FFFFFF"/>
+                <polygon points="32,43 30,49 32,53 34,49" fill="#EF4444"/>
+                <circle cx="40" cy="48" r="2.2" fill="#FBBF24"/>
+              </svg>
+            </div>
+            <div class="service-meta">
+              <h4 class="service-title">Coach Assistance</h4>
+              <p class="service-desc">How can I direct you?</p>
+            </div>
+          </div>
+          <div class="service-card-bottom">
+            <button class="btn-card-action" data-service-target="coachassist">
+              <span>Get Help</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Feature 4: VacantRadar -->
+        <div class="service-card card-vacantradar">
+          <!-- Faded Watermark Image -->
+          <img src="/static/img/wm-vacantradar.jpg" alt="" class="service-card-watermark">
+          <div class="service-card-top">
+            <div class="service-icon-box">
+              <!-- Colorful Radar Tower & Broadcast Waves SVG -->
+              <svg class="service-icon-svg" viewBox="0 0 64 64" fill="none">
+                <!-- Tower Base -->
+                <path d="M21 54L30 23H34L43 54" stroke="#102D4B" stroke-width="2.8" stroke-linecap="round"/>
+                <line x1="24.5" y1="44" x2="39.5" y2="44" stroke="#1D4ED8" stroke-width="2.2"/>
+                <line x1="27.5" y1="34" x2="36.5" y2="34" stroke="#1D4ED8" stroke-width="2.2"/>
+                <circle cx="32" cy="19" r="4.5" fill="#F59E0B" stroke="#102D4B" stroke-width="1.5"/>
+                <!-- Vibrant Broadcast Signal Arcs -->
+                <path d="M24 14C18.5 19 18.5 27 24 32" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M40 14C45.5 19 45.5 27 40 32" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M17 8C9 16 9 30 17 38" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M47 8C55 16 55 30 47 38" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="service-meta">
+              <h4 class="service-title">Upgrade Your Seat</h4>
+              <p class="service-desc">Check for vacant berths and upgrade easily.</p>
+            </div>
+          </div>
+          <div class="service-card-bottom">
+            <button class="btn-card-action" data-service-target="vacantradar">
+              <span>Open</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Full-Width Sweeping Navy Wave Footer -->
+    <footer class="skyline-footer-section">
+      <div class="skyline-slogan-row">
+        <span class="skyline-slogan-line"></span>
+        <div class="skyline-slogan">Your Rail Journey, Our Priority</div>
+        <span class="skyline-slogan-line"></span>
+      </div>
+      
+      <!-- Sweeping Dark Navy Waves Rising at Left & Right Corners -->
+      <svg class="skyline-art-svg" viewBox="0 0 1440 64" fill="none" preserveAspectRatio="none">
+        <path d="M0 0C220 44 450 56 720 56C990 56 1220 44 1440 0V64H0V0Z" fill="#9BB5D4" opacity="0.45"/>
+        <path d="M0 10C260 50 480 58 720 58C960 58 1180 50 1440 10V64H0V10Z" fill="#0E2A47"/>
+        <path d="M0 24C280 56 500 61 720 61C940 61 1160 56 1440 24V64H0V24Z" fill="#07192D"/>
+      </svg>
+    </footer>
+  </section>
+
+
+  <!-- ====================================================================
+       PAGE 3: SUB-PAGE WORKSPACES (All 4 Interactive Modules)
+       ==================================================================== -->
+
+  <!-- Subpage 1: SplitRoute Engine -->
+  <section id="view-splitroute" class="view subpage-shell">
+    <div class="subpage-container">
+      <div class="subpage-hero-card">
+        <div class="subpage-hero-left">
+          <div class="subpage-hero-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M8 18L24 12L40 18L56 12V48L40 54L24 48L8 54V18Z" fill="#BFDBFE" stroke="#1D4ED8" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M42 20C42 13.5 36.8 9 31.5 9C26.2 9 21 13.5 21 20C21 27.5 31.5 38 31.5 38C31.5 38 42 27.5 42 20Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.5"/>
+              <circle cx="31.5" cy="19.5" r="4" fill="#FFFFFF"/>
+            </svg>
+          </div>
+          <div class="subpage-title-box">
+            <h2>Find Your Route</h2>
+            <p>Search direct & 2-hop connected trains with confirmed berths</p>
+          </div>
+        </div>
+        <button class="btn-back-services">← Back to Services</button>
+      </div>
+
+      <div class="panel-card-bluish">
+        <div class="panel-heading">
+          <span>Search Train Route</span>
+        </div>
+        <form id="splitroute-form" class="form-row-grid">
+          <div>
+            <label class="field-label" for="sr-from">From Station</label>
+            <select id="sr-from" class="field-select" required></select>
+          </div>
+          <button type="button" id="sr-swap-btn" class="btn-swap-stations" title="Swap stations">⇄</button>
+          <div>
+            <label class="field-label" for="sr-to">To Station</label>
+            <select id="sr-to" class="field-select" required></select>
+          </div>
+          <div>
+            <label class="field-label" for="sr-date">Journey Date</label>
+            <input type="date" id="sr-date" class="field-input" value="2026-11-28" required>
+          </div>
+          <button type="submit" class="btn-navy-pill">Find Routes →</button>
+        </form>
+      </div>
+
+      <div id="splitroute-results">
+        <div class="panel-card empty-state-msg">
+          Select source and destination stations (e.g., <strong>JAT → RNC</strong>) and click <strong>Find Routes</strong>.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Subpage 2: BerthSwap Lounge -->
+  <section id="view-berthswap" class="view subpage-shell">
+    <div class="subpage-container">
+      <div class="subpage-hero-card">
+        <div class="subpage-hero-left">
+          <div class="subpage-hero-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="8" y="10" width="48" height="44" rx="6" fill="#E0EDFB" stroke="#1E3A8A" stroke-width="2"/>
+              <rect x="12" y="21" width="32" height="6" rx="2" fill="#0284C7"/>
+              <rect x="12" y="40" width="32" height="7" rx="2" fill="#D97706"/>
+              <circle cx="48" cy="34" r="10" fill="#102D4B" stroke="#FFFFFF" stroke-width="1.5"/>
+              <path d="M44 31H52M52 31L49.5 28.5M52 31L49.5 33.5" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M52 37H44M44 37L46.5 34.5M44 37L46.5 39.5" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="subpage-title-box">
+            <h2>Berth Swap</h2>
+            <p>Exchange your berth politely with co-passengers using mutual OTP handshake</p>
+          </div>
+        </div>
+        <button class="btn-back-services">← Back to Services</button>
+      </div>
+
+      <div class="panel-card-bluish" id="bs-current-seat-card">
+        <div class="panel-heading">
+          <span>Your Active Berth</span>
+          <span class="pill-badge pill-navy" id="bs-pnr-badge">PNR: —</span>
+        </div>
+        <div id="bs-seat-summary" style="font-size: 14.5px; color: var(--navy); font-weight: 500;">Loading passenger berth...</div>
+      </div>
+
+      <div class="form-two-col">
+        <div class="panel-card">
+          <div class="panel-heading">Request a Polite Swap</div>
+          <form id="berthswap-form">
+            <label class="field-label">Preferred Berth Type</label>
+            <div class="berth-type-pills">
+              <label class="berth-pill-option"><input type="radio" name="bs-berth" value="LB" checked><span class="berth-pill-label">Lower (LB)</span></label>
+              <label class="berth-pill-option"><input type="radio" name="bs-berth" value="MB"><span class="berth-pill-label">Middle (MB)</span></label>
+              <label class="berth-pill-option"><input type="radio" name="bs-berth" value="UB"><span class="berth-pill-label">Upper (UB)</span></label>
+              <label class="berth-pill-option"><input type="radio" name="bs-berth" value="SL"><span class="berth-pill-label">Side Lower (SL)</span></label>
+              <label class="berth-pill-option"><input type="radio" name="bs-berth" value="SU"><span class="berth-pill-label">Side Upper (SU)</span></label>
+            </div>
+            <div style="margin-bottom: 16px;">
+              <label class="field-label" for="bs-reason">Polite Reason</label>
+              <select id="bs-reason" class="field-select" required></select>
+            </div>
+            <button type="submit" class="btn-navy-pill">Post Swap Request →</button>
+          </form>
+          <div id="bs-match-container"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-heading">
+            <span>Open Swap Requests in Coach Class</span>
+            <button type="button" id="bs-refresh-pending" class="pill-badge pill-navy" style="border:none; cursor:pointer;">↻ Refresh</button>
+          </div>
+          <div id="bs-refresh-status" style="font-size:11.5px; color:#3B5370; margin-bottom:8px;"></div>
+          <div id="bs-pending-list" class="empty-state-msg">Loading pending swaps...</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Subpage 3: Coach Assistance -->
+  <section id="view-coachassist" class="view subpage-shell">
+    <div class="subpage-container">
+      <div class="subpage-hero-card">
+        <div class="subpage-hero-left">
+          <div class="subpage-hero-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M16 17L32 9L48 17L44 23H20L16 17Z" fill="#102D4B"/>
+              <rect x="19" y="21" width="26" height="3.5" fill="#F59E0B"/>
+              <circle cx="32" cy="31" r="9.5" fill="#F3C69F"/>
+              <path d="M15 54C15 44 22 40 32 40C42 40 49 44 49 54V56H15V54Z" fill="#1E3A8A"/>
+            </svg>
+          </div>
+          <div class="subpage-title-box">
+            <h2>Coach Assistance</h2>
+            <p>Zero-delay routing to your Coach Mitra, Electrician, Doctor, or RPF Escort</p>
+          </div>
+        </div>
+        <button class="btn-back-services">← Back to Services</button>
+      </div>
+
+      <!-- 1-Tap Women's Safety SOS -->
+      <div class="sos-alert-banner">
+        <div>
+          <div style="font-weight: 700; color: #991B1B; font-size: 15.5px; margin-bottom: 3px;">🚨 Emergency: Women's Safety Alert (Priority Score 95)</div>
+          <div style="font-size: 13px; color: #7F1D1D;">Instant silent dispatch to on-duty RPF Escort Command & Train Captain with your coach & berth. (⚠️ ₹500 fine for false alarms)</div>
+        </div>
+        <button type="button" id="ca-sos-btn" class="btn-sos-red">Trigger Women's Safety Alert</button>
+      </div>
+
+      <div class="form-two-col">
+        <div class="panel-card">
+          <div class="panel-heading">Raise a Service Ticket</div>
+          <form id="coachassist-form">
+            <div style="margin-bottom: 14px;">
+              <label class="field-label" for="ca-category">Assistance Category</label>
+              <select id="ca-category" class="field-select" required></select>
+            </div>
+            <div style="margin-bottom: 16px;">
+              <label class="field-label" for="ca-desc">Issue Description</label>
+              <textarea id="ca-desc" rows="3" class="field-textarea" placeholder="Describe the issue (e.g., charging point sparking near berth 2)..." required></textarea>
+            </div>
+            <button type="submit" class="btn-navy-pill">Submit Ticket →</button>
+          </form>
+          <div id="ca-created-feedback" style="margin-top: 14px;"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-heading">
+            <span id="ca-queue-title">My Assistance Tickets</span>
+            <button type="button" id="ca-refresh-queue" class="pill-badge pill-navy" style="border:none; cursor:pointer;">↻ Refresh</button>
+          </div>
+          <div id="ca-refresh-status" style="font-size:11.5px; color:#3B5370; margin-bottom:8px;"></div>
+          <div id="ca-queue-list" class="empty-state-msg">No tickets raised yet for your PNR.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Subpage 4: Upgrade Your Seat (VacantRadar) -->
+  <section id="view-vacantradar" class="view subpage-shell">
+    <div class="subpage-container">
+      <div class="subpage-hero-card">
+        <div class="subpage-hero-left">
+          <div class="subpage-hero-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M21 54L30 23H34L43 54" stroke="#102D4B" stroke-width="2.8" stroke-linecap="round"/>
+              <circle cx="32" cy="19" r="4.5" fill="#F59E0B" stroke="#102D4B" stroke-width="1.5"/>
+              <path d="M24 14C18.5 19 18.5 27 24 32M40 14C45.5 19 45.5 27 40 32" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="subpage-title-box">
+            <h2>Upgrade Your Seat</h2>
+            <p>Scan unoccupied AC berths mid-journey and upgrade atomically with Digital EFT</p>
+          </div>
+        </div>
+        <button class="btn-back-services">← Back to Services</button>
+      </div>
+
+      <div class="panel-card-bluish">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
+          <div>
+            <div style="font-size: 12px; font-weight: 700; color: #3B5370; text-transform: uppercase;">Mid-Journey Vacancy Scanner</div>
+            <div id="vr-journey-summary" style="font-size: 15px; font-weight: 700; color: var(--navy); margin-top: 2px;">Loading journey details...</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <select id="vr-target-class" class="field-select" style="width: auto;">
+              <option value="3A">3-Tier AC (3A)</option>
+              <option value="2A">2-Tier AC (2A)</option>
+            </select>
+            <button type="button" id="vr-scan-btn" class="btn-navy-pill">Scan Vacancies →</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="vr-eft-receipt"></div>
+      <div id="vr-results-container">
+        <div class="panel-card empty-state-msg">Click <strong>Scan Vacancies</strong> to check empty AC berths for your remaining journey.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Subpage 5: Coach Assistant Duty Portal (Staff Login View) -->
+  <section id="view-assistant-portal" class="view subpage-shell">
+    <div class="subpage-container">
+      <div class="subpage-hero-card">
+        <div class="subpage-hero-left">
+          <div class="subpage-hero-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M16 17L32 9L48 17L44 23H20L16 17Z" fill="#102D4B"/>
+              <rect x="19" y="21" width="26" height="3.5" fill="#F59E0B"/>
+              <circle cx="32" cy="31" r="9.5" fill="#F3C69F"/>
+              <path d="M15 54C15 44 22 40 32 40C42 40 49 44 49 54V56H15V54Z" fill="#1E3A8A"/>
+            </svg>
+          </div>
+          <div class="subpage-title-box">
+            <h2 id="staff-portal-name">Coach Assistant Duty Portal</h2>
+            <p id="staff-portal-meta">Train 18102 • Coach S1 • Shift: 06:00 AM – 06:00 PM</p>
+          </div>
+        </div>
+        <button type="button" id="staff-logout-btn" class="btn-back-services">Logout →</button>
+      </div>
+
+      <div class="panel-card-bluish">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
+          <div>
+            <div class="field-label">Assistant Name & ID</div>
+            <div id="staff-detail-name" style="font-weight:700; color:var(--navy); font-size:15px;">Rajesh Kumar (ATT_S1_01)</div>
+          </div>
+          <div>
+            <div class="field-label">Train Serving</div>
+            <div id="staff-detail-train" style="font-weight:700; color:var(--navy); font-size:15px;">18102 — Jammu Tawi - Ranchi Exp</div>
+          </div>
+          <div>
+            <div class="field-label">Assigned Coach</div>
+            <div id="staff-detail-coach" style="font-weight:700; color:var(--navy); font-size:15px;">Coach S1 (Sleeper)</div>
+          </div>
+          <div>
+            <div class="field-label">Duty Shift Hours</div>
+            <div id="staff-detail-shift" style="font-weight:700; color:#15803D; font-size:15px;">06:00 AM – 06:00 PM (12 hrs)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card-icy">
+        <div class="panel-heading">
+          <span id="staff-queue-heading">Assigned Coach Priority Queue</span>
+          <button type="button" id="staff-refresh-queue" class="pill-badge pill-navy" style="border:none; cursor:pointer;">↻ Refresh Queue</button>
+        </div>
+        <div id="staff-refresh-status" style="font-size:11.5px; color:#3B5370; margin-bottom:8px;"></div>
+        <div id="staff-queue-list" class="empty-state-msg">Loading passenger requests...</div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/modules.js"></script>
+</body>
+</html>

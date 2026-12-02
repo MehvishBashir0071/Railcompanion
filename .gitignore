@@ -1,0 +1,18 @@
+# Compiled binaries
+bin/
+railcompanion
+*.exe
+
+# Environment & secrets
+.env
+.env.local
+
+# OS & Editor files
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Logs & temporary files
+*.log
+tmp/
