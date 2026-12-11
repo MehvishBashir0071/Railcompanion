@@ -106,6 +106,7 @@ function showView(viewId) {
   if (targetView) {
     targetView.classList.add('active');
     AppState.activeView = viewId;
+    sessionStorage.setItem('railcompanion_active_view', viewId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
@@ -125,6 +126,7 @@ function logoutPassenger() {
   AppState.currentAssistant = null;
   localStorage.removeItem('railcompanion_passenger');
   localStorage.removeItem('railcompanion_assistant');
+  sessionStorage.removeItem('railcompanion_active_view');
   showView('view-login');
 }
 
@@ -208,7 +210,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       AppState.currentPassenger = JSON.parse(saved);
       updateDashboardHeader();
-      showView('view-services');
+      const savedView = sessionStorage.getItem('railcompanion_active_view');
+      const allowedViews = ['view-services', 'view-splitroute', 'view-berthswap', 'view-coachassist', 'view-vacantradar'];
+      showView(allowedViews.includes(savedView) ? savedView : 'view-services');
     } catch (e) {
       showView('view-login');
     }

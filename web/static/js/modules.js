@@ -172,12 +172,57 @@
   // MODULE 2: BERTHSWAP LOUNGE
   // =========================================================================
   let reasonsLoaded = false;
+  const bsKnownSeatByPNR = {};
+  let bsAutoPollTimer = null;
+
+  function seatKey(p) {
+    return `${p.coachNumber}-${p.berthNumber}-${p.berthType}`;
+  }
+
+  function renderActiveBerthSummary(p) {
+    const badge = document.getElementById('bs-pnr-badge');
+    const summary = document.getElementById('bs-seat-summary');
+    if (badge) badge.textContent = `PNR: ${p.pnr}`;
+    if (summary) {
+      summary.innerHTML =
+        `<strong>${esc(p.name)}</strong> • Train ${esc(p.trainNumber)} • Coach <strong>${esc(p.coachNumber)}</strong>, Berth <strong>${esc(p.berthNumber)} (${esc(p.berthType)})</strong> • Class: <strong>${esc(p.coachClass)}</strong>`;
+    }
+  }
+
+  function checkAndShowSwapConfirmation(p) {
+    const currentKey = seatKey(p);
+    if (bsKnownSeatByPNR[p.pnr] && bsKnownSeatByPNR[p.pnr] !== currentKey) {
+      bsKnownSeatByPNR[p.pnr] = currentKey;
+      const matchEl = document.getElementById('bs-match-container');
+      if (matchEl) {
+        matchEl.innerHTML = '<div class="eft-boarding-pass"><strong>🎉 Berth Swap Confirmed!</strong> Congratulations, your berth has been swapped! Check your updated seat in <strong>Your Active Berth</strong> above.</div>';
+      }
+      return true;
+    }
+    bsKnownSeatByPNR[p.pnr] = currentKey;
+    return false;
+  }
+
+  function startBerthSwapAutoPoll() {
+    if (bsAutoPollTimer) clearInterval(bsAutoPollTimer);
+    bsAutoPollTimer = setInterval(async () => {
+      if (typeof AppState === 'undefined' || AppState.activeView !== 'view-berthswap') {
+        return;
+      }
+      const p = await syncPassengerFromDB();
+      renderActiveBerthSummary(p);
+      const changed = checkAndShowSwapConfirmation(p);
+      if (changed) {
+        loadPendingSwaps();
+      }
+    }, 5000);
+  }
 
   async function initBerthSwap() {
     const p = await syncPassengerFromDB();
-    document.getElementById('bs-pnr-badge').textContent = `PNR: ${p.pnr}`;
-    document.getElementById('bs-seat-summary').innerHTML =
-      `<strong>${esc(p.name)}</strong> • Train ${esc(p.trainNumber)} • Coach <strong>${esc(p.coachNumber)}</strong>, Berth <strong>${esc(p.berthNumber)} (${esc(p.berthType)})</strong> • Class: <strong>${esc(p.coachClass)}</strong>`;
+    bsKnownSeatByPNR[p.pnr] = seatKey(p);
+    renderActiveBerthSummary(p);
+    startBerthSwapAutoPoll();
 
     if (!reasonsLoaded) {
       try {
@@ -196,6 +241,8 @@
 
   async function loadPendingSwaps() {
     const p = await syncPassengerFromDB();
+    renderActiveBerthSummary(p);
+    checkAndShowSwapConfirmation(p);
     const listEl = document.getElementById('bs-pending-list');
     const refreshBtn = document.getElementById('bs-refresh-pending');
     const statusEl = document.getElementById('bs-refresh-status');
@@ -251,13 +298,15 @@
 
       const otp = res.handshake_otp || res.shared_otp;
       if (res.match && otp) {
-        const swapIds = res.match.swap_ids || [];
+        const matchedReqs = res.match.requests || [];
+        const swapIds = res.match.swap_ids || matchedReqs.map((r) => r.id);
         const holdKey = res.match.hold_key || res.match.hold_token || '';
         const swapIDA = swapIds[0] || (res.request && res.request.id) || 0;
         const swapIDB = swapIds[1] || 0;
+        const matchLabel = res.match.type || res.match.match_type || '2-Way';
         matchEl.innerHTML = `
           <div class="otp-handshake-box">
-            <div style="font-weight:700; color:#92400E; font-size:14.5px;">⚡ Instant ${esc(res.match.match_type || '2-Way')} Match Found!</div>
+            <div style="font-weight:700; color:#92400E; font-size:14.5px;">⚡ Instant ${esc(matchLabel)} Match Found!</div>
             <div style="font-size:13px; color:#78350F; margin-top:4px;">5-minute Redis hold lease active. Share this mutual handshake OTP with your matched co-passenger:</div>
             <div class="otp-digits-display">${esc(otp)}</div>
             <div style="display:flex; gap:10px; margin-top:8px; align-items:center;">
@@ -273,8 +322,10 @@
               method: 'POST',
               body: JSON.stringify({ swap_id_a: swapIDA, swap_id_b: swapIDB, hold_key: holdKey, otp: enteredOtp }),
             });
-            matchEl.innerHTML = '<div class="eft-boarding-pass"><strong>🎉 Berth Swap Confirmed!</strong> Your berth assignment has been atomically updated in PostgreSQL.</div>';
-            await syncPassengerFromDB();
+            matchEl.innerHTML = '<div class="eft-boarding-pass"><strong>🎉 Berth Swap Confirmed!</strong> Congratulations, your berth has been swapped! Check your updated seat in <strong>Your Active Berth</strong> above.</div>';
+            const updatedP = await syncPassengerFromDB();
+            bsKnownSeatByPNR[updatedP.pnr] = seatKey(updatedP);
+            renderActiveBerthSummary(updatedP);
             loadPendingSwaps();
           } catch (confirmErr) {
             alert(`OTP verification failed: ${confirmErr.message}`);
@@ -668,5 +719,13 @@
 
     const staffRefreshBtn = document.getElementById('staff-refresh-queue');
     if (staffRefreshBtn) staffRefreshBtn.addEventListener('click', loadAssistantQueue);
+
+    // If page was reloaded while on a service sub-page, initialize that sub-page automatically
+    if (typeof AppState !== 'undefined') {
+      if (AppState.activeView === 'view-splitroute') initSplitRoute();
+      if (AppState.activeView === 'view-berthswap') initBerthSwap();
+      if (AppState.activeView === 'view-coachassist') initCoachAssist();
+      if (AppState.activeView === 'view-vacantradar') initVacantRadar();
+    }
   });
 })();
