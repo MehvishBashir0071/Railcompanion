@@ -1,82 +1,117 @@
 # 🚆 RailCompanion
 
-**RailCompanion** is a production-styled, full-stack railway passenger & operations platform built in **Go**, **PostgreSQL 16**, **Redis 7**, and **Vanilla JS/CSS**, deployed live on Render (`https://railcompanion-1.onrender.com`) and designed to solve real-world Indian Railways travel friction across four core modules:
+**RailCompanion** is a production-styled, full-stack railway passenger & operations platform built in **Go**, **PostgreSQL 16**, **Redis 7**, and **Vanilla JS/CSS**, deployed live on Render (`https://railcompanion-1.onrender.com`).
+
+It solves four real-world Indian Railways travel & operations problems through **3 role-based portals** (**Passenger**, **Coach Assistant**, and **Coach-wise TTE / Head TTE**):
 
 1. **Find Your Route (`SplitRoute`)** — 2-Hop BFS graph pathfinding with layover constraints and sub-nanosecond **64-bit `uint64` bitmask** seat availability checks.
 2. **Berth Swap (`BerthSwap`)** — Peer-to-peer berth exchange featuring **2-way bilateral** and **3-way circular cycle DFS** matching, **Redis `SETNX` 5-minute hold leases**, shared 6-digit handshake OTPs, and **deadlock-free PostgreSQL row-level locking** (`SELECT ... FOR UPDATE` with deterministic ID sorting).
-3. **Coach Assistance (`CoachAssist`)** — **3-role portal** (Passenger, Coach Assistant, and Coach-wise TTE / Head TTE) with **coach-partitioned Redis Sorted Sets** (`tickets:coach:<coach>`), zero-delay staff auto-assignment, **`WOMEN_SAFETY_ALERT`** (Score `95.0` $\rightarrow$ RPF Escort), **4-stage Finite State Machine (FSM)** (`ASSIGNED → OPEN → IN_PROGRESS → RESOLVED`), a **30s background SLA Watchdog Goroutine**, and **TTE urgent warnings & staff reassignment**.
+3. **Coach Assistance (`CoachAssist`)** — 3-role service desk with **coach-partitioned Redis Sorted Sets** (`tickets:coach:<coach>`), zero-delay staff auto-assignment, **4-stage Finite State Machine (FSM)** (`ASSIGNED → OPEN → IN_PROGRESS → RESOLVED`), a **30s background SLA Watchdog Goroutine**, and **coach-wise TTE urgent warnings & reassignment**.
 4. **Upgrade Your Seat (`VacantRadar`)** — Mid-journey vacant AC berth scanner using 64-bit bitmasks, official **Indian Railways telescopic tariff difference calculation**, and atomic 1-click upgrades issuing a **Digital Excess Fare Ticket (EFT)** receipt.
 
 ---
 
-## 🏛️ System Architecture
+## 1. Back-of-the-Envelope Estimation
 
-```text
-                        ┌────────────────────────────────────┐
-                        │  Browser SPA (Passenger, Coach     │
-                        │  Assistant & TTE Duty Portals)     │
-                        └─────────────────┬──────────────────┘
-                                          │ HTTP / REST + CORS
-                                          ▼
-                        ┌────────────────────────────────────┐
-                        │    Go HTTP Server (cmd/server)     │
-                        │      net/http Mux + Middleware     │
-                        └─────────────────┬──────────────────┘
-                                          │
-       ┌──────────────────┬───────────────┴───────────────┬──────────────────┐
-       ▼                  ▼                               ▼                  ▼
-┌─────────────┐   ┌──────────────┐               ┌──────────────┐   ┌──────────────┐
-│   Route     │   │     Swap     │               │    Assist    │   │   Upgrade    │
-│ Controller  │   │  Controller  │               │  Controller  │   │  Controller  │
-└──────┬──────┘   └──────┬───────┘               └──────┬───────┘   └──────┬───────┘
-       │                 │                              │                  │
-       ▼                 ▼                              ▼                  ▼
-┌─────────────┐   ┌──────────────┐               ┌──────────────┐   ┌──────────────┐
-│ SplitRoute  │   │  BerthSwap   │               │ CoachAssist  │   │ VacantRadar  │
-│  Service    │   │   Service    │               │   Service    │   │   Service    │
-│ (2-Hop BFS) │   │ (2/3-Way DFS)│               │  (FSM + SLA) │   │ (IRCTC Math) │
-└──────┬──────┘   └──────┬───────┘               └──────┬───────┘   └──────┬───────┘
-       │                 │                              │                  │
-       │                 ├──────────────┐               │  ┌───────────────┤
-       │                 ▼              ▼               ▼  ▼               │
-       │          ┌────────────┐ ┌─────────────┐ ┌──────────────┐          │
-       │          │   Redis    │ │  Redis PQ   │ │ SLA Watchdog │          │
-       │          │ Hold Lease │ │ Sorted Sets │ │  Goroutine   │          │
-       │          │  (SETNX)   │ │  (Coach)    │ │   (30s Tick) │          │
-       │          └────────────┘ └─────────────┘ └──────────────┘          │
-       ▼                                                                   ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                     PostgreSQL 16 (ACID Transactions & Locks)                   │
-│   stations • trains • train_schedule_stations • coaches • berths • pnr_sessions │
-│          berth_allocations (uint64 bitmasks) • swap_requests • service_tickets  │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
+**Inputs:** ~10,000 active trains/day | ~1,000 passengers/train (10M DAU) | ~20–30 stops/train | ~5 actions/passenger/journey (route search, swap, ticket, upgrade).
+
+| Metric | Calculation | Result |
+| :--- | :--- | :--- |
+| **Total Requests / Day** | `10M × 5` | **50 Million / day** |
+| **Avg QPS** | `50M ÷ 100,000 sec` | **~500 QPS** |
+| **Peak QPS (5×)** | `500 × 5` | **~2,500 QPS** |
+| **Write QPS (Swaps, Tickets, Upgrades)** | `~20% of Peak` | **~500 writes/sec** |
+| **Active Berth Allocation Rows** | `10,000 trains × 1,000 berths` | **~10M rows (~2 GB)** |
+
+### What the Math Proves (Tech Stack Decisions)
+- **~500 writes/sec + ~2 GB structured relational data** → Fits comfortably inside **PostgreSQL 16** (1K–5K writes/sec) while giving us **ACID transactions, B-Tree indexes, foreign keys, and `SELECT ... FOR UPDATE` row locks** (which NoSQL/Cassandra cannot provide without heavy workarounds).
+- **Sub-nanosecond segment occupancy checks** → Instead of storing 30 rows per berth per stop (`300M` rows), we pack all stops of a train into a **single 64-bit `uint64` bitmask** (`~0.5 ns/op` bitwise `&`).
+- **5-minute swap hold leases & priority queues (< 1ms)** → Offloaded to **Redis 7** (`SETNX` with TTL and `ZSET` Sorted Sets) so concurrent berth claims and coach priority sorting never hammer PostgreSQL.
+- **High-concurrency I/O + 30s SLA background worker** → Built in **Go** for lightweight goroutines, clean `net/http` routing, and single-binary Docker deployment.
 
 ---
 
-## ⚙️ Key Engineering Highlights
+## 2. High-Level Architecture
+
+```mermaid
+flowchart TB
+    Client["📱 Browser SPA<br/>(Passenger • Coach Assistant • TTE / Head TTE)"]
+    LB["⚖️ Render Edge / Load Balancer<br/>(TLS Termination • Health Checks)"]
+    Server["🚀 Go App Server (cmd/server)<br/>(net/http Mux • CORS • Request Validation)"]
+
+    subgraph Services["Core Domain Services"]
+        SR["🧭 SplitRoute<br/>(2-Hop BFS + Bitmask)"]
+        BS["🔄 BerthSwap<br/>(2/3-Way DFS + OTP)"]
+        CA["🛎️ CoachAssist<br/>(FSM + TTE Warnings)"]
+        VR["⚡ VacantRadar<br/>(AC Bitmask + EFT)"]
+    end
+
+    SLA["⏱️ SLA Watchdog Goroutine<br/>(Ticks every 30s • >5m Breach)"]
+    Redis[("⚡ Redis 7<br/>• SETNX 5m Hold Leases<br/>• 6-Digit OTP TTL<br/>• Coach ZSET Queues<br/>• TTE Urgent Warnings")]
+    PG[("🐘 PostgreSQL 16<br/>• B-Tree Indexes<br/>• ACID Transactions<br/>• SELECT FOR UPDATE<br/>• uint64 Berth Bitmasks")]
+
+    Client -->|"HTTPS / REST"| LB
+    LB -->|"HTTP"| Server
+    Server --> SR & BS & CA & VR
+    SR --> PG
+    BS --> Redis & PG
+    CA --> Redis & PG
+    VR --> PG
+    SLA -->|"Scan Overdue (>5m)"| PG
+    SLA -->|"Enqueue Escalation"| Redis
+```
+
+### APIs & HTTP Status Codes
+- **SplitRoute:** `GET /api/routes/split?from=JAT&to=RNC&date=2026-11-28` → `200 OK`
+- **BerthSwap:** `POST /api/swaps/request` → `201 Created` | `POST /api/swaps/confirm` → `200 OK` / `400 Invalid OTP` / `409 Hold Expired`
+- **CoachAssist & TTE:** `POST /api/assist/tickets` → `201 Created` | `GET /api/assist/coach?coach=S1` → `200 OK` | `GET /api/assist/escalated?train_id=1&coaches=S1,S2` → `200 OK` | `POST /api/assist/transition` | `POST /api/assist/warn` | `POST /api/assist/reassign` → `200 OK`
+- **VacantRadar:** `GET /api/radar/vacancies?pnr=8291038472&class=3A` → `200 OK` | `POST /api/radar/upgrade` → `200 OK`
+
+### End-to-End Request Workflows
+
+#### Path A: BerthSwap (Concurrent Match + OTP + Atomic Swap)
+1. **Submit Request:** Passenger submits `POST /api/swaps/request` → saved in PostgreSQL as `PENDING` (`201 Created`).
+2. **Graph Match:** Service runs **2-way SQL match** or **3-way circular DFS** over pending requests.
+3. **Hold Lease + OTP:** On match, Redis acquires **`SETNX` 5-minute hold leases** on the berths and stores a **6-digit OTP** (`TTL 5m`).
+4. **Confirm & Commit:** Passenger submits `POST /api/swaps/confirm` with OTP → Server verifies OTP in Redis → opens PostgreSQL transaction, locks rows in **deterministic ascending ID order** (`SELECT ... FOR UPDATE`), swaps `pnr_sessions` berths, marks requests `COMPLETED`, and deletes Redis holds (`200 OK`).
+
+#### Path B: CoachAssist + SLA Watchdog + TTE Supervision
+1. **Raise & Auto-Assign:** Passenger triggers `POST /api/assist/tickets` → Server maps coach/category to staff (e.g. `ATT_S1_01` or `RPF_ESCORT_CMD`), writes to PostgreSQL (`ASSIGNED`), and pushes into Redis Sorted Set `tickets:coach:S1` scored `10`–`100`.
+2. **4-Stage FSM:** Coach Assistant opens (`OPEN`), starts (`IN_PROGRESS`), and resolves (`RESOLVED`) via `POST /api/assist/transition`, removing the ticket from Redis on completion.
+3. **SLA Breach (>5m):** Background **Watchdog Goroutine** ticks every `30s`, flags overdue `ASSIGNED`/`OPEN` tickets (`escalated_to_head_tte = TRUE`), and routes them to `tickets:escalated:train:1`.
+4. **TTE Supervision:** Coach TTE views `GET /api/assist/escalated?coaches=S1,S2` and sends **⚠️ Warn Assistant** (`POST /api/assist/warn`, bumping coach priority `+50` and showing a red alert banner on the assistant's card) or **🔄 Reassign** (`POST /api/assist/reassign`).
+
+#### Path C: SplitRoute & VacantRadar (Bitmask Engine)
+1. **SplitRoute:** `GET /api/routes/split` runs 2-Hop BFS across `train_schedule_stations` and checks `(berth_mask & req_mask) == 0` in memory.
+2. **VacantRadar:** `GET /api/radar/vacancies` scans remaining journey legs via `uint64` bitmask, computes official telescopic AC fare difference, and `POST /api/radar/upgrade` atomically updates `berth_allocations` + `pnr_sessions` and issues a **Digital EFT** (`200 OK`).
+
+---
+
+## 3. Component Responsibilities (Quick Revision)
+
+- 📱 **Browser SPA (`web/`):** 3-role login (Passenger, Coach Assistant, TTE / Head TTE), live dashboards, OTP swap confirmation, and TTE warning banners.
+- ⚖️ **Load Balancer (Render Edge):** Terminates TLS/HTTPS, forwards requests, and runs `/api/health` checks.
+- 🚀 **Go HTTP Server (`cmd/server`):** `net/http` mux routing, CORS middleware, JSON parsing/validation, and graceful shutdown.
+- 🧩 **4 Domain Services (`internal/services/`):** Encapsulate 2-Hop BFS, 2/3-Way DFS + OTP, 4-stage FSM + TTE warnings, and bitmask fare upgrades.
+- ⏱️ **SLA Watchdog Goroutine:** Runs every `30s` in the background to escalate unhandled `CRITICAL`/`HIGH` tickets after 5 minutes.
+- ⚡ **Redis 7:** Sub-millisecond `SETNX` 5-min swap leases, 6-digit OTPs, coach-partitioned `ZSET` priority queues, and `tte:warning:<ticket>` alerts.
+- 🐘 **PostgreSQL 16:** System of record with B-Tree indexes, ACID transactions, deterministic `SELECT ... FOR UPDATE` row locks, and `uint64` berth bitmasks.
+
+---
+
+## 4. Deep Dive: Key Engineering Decisions
 
 | Concept | Implementation | Why It Matters |
 | :--- | :--- | :--- |
 | **Bitwise Seat Availability** | `uint64` segment masks (`(berthMask & reqMask) == 0`) in `pkg/bitmask` | Checks multi-stop berth availability in **~0.5 ns/op** without row joins per hop. |
 | **Deadlock-Free Swaps** | Deterministic ID ordering (`MIN(A, B)` then `MAX(A, B)`) before `SELECT ... FOR UPDATE` | Eliminates circular lock waits under concurrent swap confirmations. |
 | **Distributed Hold Leases** | Redis `SETNX` (`swap:hold:<id>`) + `swap:otp:<holdKey>` with 5-min TTL | Prevents double-matching the same berth across concurrent requests. |
-| **Coach-Partitioned Queues** | Redis Sorted Sets (`tickets:coach:<coachNumber>`) scored by urgency (`20`–`100`) | Isolates each Coach Attendant's queue while prioritizing Medical (`100`) & Women's Safety (`95`). |
-| **Background SLA Watchdog** | Go goroutine ticking every `30s` scanning overdue `OPEN`/`ASSIGNED` tickets | Automatically escalates unattended emergencies to `tickets:escalated:train:<trainID>`. |
+| **Coach-Partitioned Queues** | Redis Sorted Sets (`tickets:coach:<coachNumber>`) scored `10`–`100` | Isolates each Coach Attendant's queue while prioritizing Medical (`100`) & Women's Safety (`95`). |
+| **TTE Escalation Loop** | 30s Goroutine + `tte:warning:<ticket>` + `+50` score bump | Enforces accountability without letting TTEs overwrite physical resolution state. |
 
 ---
 
-## 🛠️ Tech Stack
-
-- **Backend:** Go (`net/http`, `database/sql`, `lib/pq`, `go-redis/v9`)
-- **Database:** PostgreSQL 16 (B-Tree indexes, ACID row locks, bitmask persistence)
-- **Cache & Queues:** Redis 7 (AOF persistence, Sorted Sets, `SETNX` TTL leases)
-- **Frontend:** Vanilla HTML5, CSS3, ES6+ JavaScript (Zero framework overhead)
-- **Infrastructure:** Docker & Docker Compose
-
----
-
-## 🚀 Quick Start (Local Development)
+## 5. Quick Start (Local Development)
 
 ### 1. Start PostgreSQL & Redis
 ```bash
@@ -101,11 +136,11 @@ go build -o bin/railcompanion cmd/server/main.go
 PORT=8080 ./bin/railcompanion
 ```
 
-Open **`http://127.0.0.1:8080/`** in your browser.
+Open **`http://localhost:8080/`** in your browser.
 
 ---
 
-## 🧪 Demo Personas
+## 6. Demo Personas
 
 | Role | Name | Credentials / PNR | Details |
 | :--- | :--- | :--- | :--- |
@@ -120,7 +155,7 @@ Open **`http://127.0.0.1:8080/`** in your browser.
 
 ---
 
-## 📡 API Endpoints
+## 7. API Endpoints
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
