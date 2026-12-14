@@ -1,10 +1,10 @@
 # 🚆 RailCompanion
 
-**RailCompanion** is a production-styled, full-stack railway passenger & operations platform built in **Go**, **PostgreSQL 16**, **Redis 7**, and **Vanilla JS/CSS**, designed to solve real-world Indian Railways travel friction across four core modules:
+**RailCompanion** is a production-styled, full-stack railway passenger & operations platform built in **Go**, **PostgreSQL 16**, **Redis 7**, and **Vanilla JS/CSS**, deployed live on Render (`https://railcompanion-1.onrender.com`) and designed to solve real-world Indian Railways travel friction across four core modules:
 
 1. **Find Your Route (`SplitRoute`)** — 2-Hop BFS graph pathfinding with layover constraints and sub-nanosecond **64-bit `uint64` bitmask** seat availability checks.
 2. **Berth Swap (`BerthSwap`)** — Peer-to-peer berth exchange featuring **2-way bilateral** and **3-way circular cycle DFS** matching, **Redis `SETNX` 5-minute hold leases**, shared 6-digit handshake OTPs, and **deadlock-free PostgreSQL row-level locking** (`SELECT ... FOR UPDATE` with deterministic ID sorting).
-3. **Coach Assistance (`CoachAssist`)** — Dual-role passenger & staff service desk with **coach-partitioned Redis Sorted Sets** (`tickets:coach:<coach>`), zero-delay staff auto-assignment, **`WOMEN_SAFETY_ALERT`** (Score `95.0` $\rightarrow$ RPF Escort), **Finite State Machine (FSM)** lifecycle enforcement, and a background **SLA Watchdog Goroutine** auto-escalating unhandled emergencies to the Head TTE.
+3. **Coach Assistance (`CoachAssist`)** — **3-role portal** (Passenger, Coach Assistant, and Coach-wise TTE / Head TTE) with **coach-partitioned Redis Sorted Sets** (`tickets:coach:<coach>`), zero-delay staff auto-assignment, **`WOMEN_SAFETY_ALERT`** (Score `95.0` $\rightarrow$ RPF Escort), **4-stage Finite State Machine (FSM)** (`ASSIGNED → OPEN → IN_PROGRESS → RESOLVED`), a **30s background SLA Watchdog Goroutine**, and **TTE urgent warnings & staff reassignment**.
 4. **Upgrade Your Seat (`VacantRadar`)** — Mid-journey vacant AC berth scanner using 64-bit bitmasks, official **Indian Railways telescopic tariff difference calculation**, and atomic 1-click upgrades issuing a **Digital Excess Fare Ticket (EFT)** receipt.
 
 ---
@@ -13,8 +13,8 @@
 
 ```text
                         ┌────────────────────────────────────┐
-                        │     Browser SPA (Passenger &       │
-                        │     Coach Assistant Duty Portal)   │
+                        │  Browser SPA (Passenger, Coach     │
+                        │  Assistant & TTE Duty Portals)     │
                         └─────────────────┬──────────────────┘
                                           │ HTTP / REST + CORS
                                           ▼
@@ -114,6 +114,9 @@ Open **`http://127.0.0.1:8080/`** in your browser.
 | **Passenger** | Ankit Verma | PNR `4910284719` | Coach `S1-1` (`LB`), `LDH → CNB` |
 | **Coach Assistant** | Rajesh Kumar | `Rajesh Kumar (ATT_S1_01)` / `staffduty@18102` | Train `18102`, Assigned Coach `S1`, Shift `06:00–18:00` |
 | **Coach Assistant** | Akash Sharma | `ATT_B1_01` | Train `18102`, Assigned Coach `B1`, Shift `06:00–18:00` |
+| **Coach TTE** | TTE R.K. Sharma | `TTE_SHARMA_S1` / `tteduty@18102` | Train `18102`, Responsible Coaches `S1, S2`, Shift `06:00–18:00` |
+| **Coach TTE** | TTE S.K. Verma | `TTE_VERMA_B1` / `tteduty@18102` | Train `18102`, Responsible Coaches `B1, B2`, Shift `06:00–18:00` |
+| **Head TTE** | Head TTE A.K. Mishra | `HEAD_TTE_18102` / `tteduty@18102` | Train `18102`, All Coaches (Train Superintendent) |
 
 ---
 
@@ -133,7 +136,9 @@ Open **`http://127.0.0.1:8080/`** in your browser.
 | `POST` | `/api/assist/tickets` | Raise ticket & auto-assign staff |
 | `GET` | `/api/assist/my-tickets?pnr=8291038472` | Passenger's own tickets & FSM status |
 | `GET` | `/api/assist/coach?coach=S1` | Coach-partitioned priority queue |
-| `GET` | `/api/assist/escalated?train_id=1` | Head TTE escalated emergency tickets |
-| `POST` | `/api/assist/transition` | Advance ticket through FSM lifecycle |
+| `GET` | `/api/assist/escalated?train_id=1&coaches=S1,S2` | Coach-filtered TTE / Head TTE SLA-breached alerts |
+| `POST` | `/api/assist/transition` | Advance ticket through 4-stage FSM lifecycle |
+| `POST` | `/api/assist/warn` | TTE sends urgent warning to Coach Assistant & bumps priority |
+| `POST` | `/api/assist/reassign` | TTE reassigns unresponsive ticket to backup staff |
 | `GET` | `/api/radar/vacancies?pnr=8291038472&class=3A` | Mid-journey AC vacancy scan + IRCTC fare diff |
 | `POST` | `/api/radar/upgrade` | Atomic seat upgrade & Digital EFT receipt |

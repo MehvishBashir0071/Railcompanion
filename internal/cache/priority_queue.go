@@ -2,11 +2,21 @@ package cache
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 )
+
+// TTEWarning represents an urgent supervisory warning sent by a TTE to a Coach Assistant
+type TTEWarning struct {
+	TTEID     string `json:"tte_id"`
+	TTEName   string `json:"tte_name"`
+	Message   string `json:"message"`
+	CreatedAt string `json:"created_at"`
+}
 
 // PriorityItem represents a ticket and its numerical urgency score in Redis
 type PriorityItem struct {
@@ -97,4 +107,41 @@ func (pq *PriorityQueue) RemoveTicket(ctx context.Context, coachNumber string, t
 // RemoveEscalation removes a ticket from the Head TTE's queue upon resolution
 func (pq *PriorityQueue) RemoveEscalation(ctx context.Context, trainID int, ticketNumber string) error {
 	return pq.rdb.ZRem(ctx, escalationKey(trainID), ticketNumber).Err()
+}
+
+func tteWarningKey(ticketNumber string) string {
+	return fmt.Sprintf("tte:warning:%s", strings.TrimSpace(ticketNumber))
+}
+
+// SetTTEWarning stores an urgent TTE warning for a ticket in Redis and bumps its priority in the coach queue
+func (pq *PriorityQueue) SetTTEWarning(ctx context.Context, coachNumber, ticketNumber string, warning TTEWarning) error {
+	payload, err := json.Marshal(warning)
+	if err != nil {
+		return err
+	}
+	if err := pq.rdb.Set(ctx, tteWarningKey(ticketNumber), payload, 24*time.Hour).Err(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(coachNumber) != "" {
+		_ = pq.rdb.ZIncrBy(ctx, coachKey(coachNumber), 50, ticketNumber).Err()
+	}
+	return nil
+}
+
+// GetTTEWarning retrieves any active TTE warning for a ticket from Redis
+func (pq *PriorityQueue) GetTTEWarning(ctx context.Context, ticketNumber string) (*TTEWarning, error) {
+	raw, err := pq.rdb.Get(ctx, tteWarningKey(ticketNumber)).Result()
+	if err != nil {
+		return nil, err
+	}
+	var w TTEWarning
+	if err := json.Unmarshal([]byte(raw), &w); err != nil {
+		return nil, err
+	}
+	return &w, nil
+}
+
+// ClearTTEWarning removes the TTE warning when a ticket is resolved
+func (pq *PriorityQueue) ClearTTEWarning(ctx context.Context, ticketNumber string) error {
+	return pq.rdb.Del(ctx, tteWarningKey(ticketNumber)).Err()
 }

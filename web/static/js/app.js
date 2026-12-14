@@ -88,10 +88,48 @@ const DEMO_ASSISTANTS = {
   },
 };
 
+// 1C. Pre-configured Demo TTE / Head TTE Profiles
+const DEMO_TTES = {
+  sharma: {
+    tteId: 'TTE_SHARMA_S1',
+    name: 'TTE R.K. Sharma',
+    role: 'COACH_TTE',
+    trainId: 1,
+    trainNumber: '18102',
+    trainName: 'Jammu Tawi - Ranchi Express',
+    assignedCoaches: ['S1', 'S2'],
+    coachesLabel: 'Coaches S1, S2',
+    shiftHours: '06:00 AM – 06:00 PM (12 hrs)',
+  },
+  verma: {
+    tteId: 'TTE_VERMA_B1',
+    name: 'TTE S.K. Verma',
+    role: 'COACH_TTE',
+    trainId: 1,
+    trainNumber: '18102',
+    trainName: 'Jammu Tawi - Ranchi Express',
+    assignedCoaches: ['B1', 'B2'],
+    coachesLabel: 'Coaches B1, B2',
+    shiftHours: '06:00 AM – 06:00 PM (12 hrs)',
+  },
+  head: {
+    tteId: 'HEAD_TTE_18102',
+    name: 'Head TTE A.K. Mishra',
+    role: 'HEAD_TTE',
+    trainId: 1,
+    trainNumber: '18102',
+    trainName: 'Jammu Tawi - Ranchi Express',
+    assignedCoaches: ['ALL'],
+    coachesLabel: 'All Coaches (Train Superintendent)',
+    shiftHours: '06:00 AM – 06:00 PM (12 hrs)',
+  },
+};
+
 // 2. Application State
 const AppState = {
   currentPassenger: null,
   currentAssistant: null,
+  currentTTE: null,
   loginRole: 'passenger',
   activeView: 'view-login'
 };
@@ -124,8 +162,10 @@ function loginPassenger(passengerData) {
 function logoutPassenger() {
   AppState.currentPassenger = null;
   AppState.currentAssistant = null;
+  AppState.currentTTE = null;
   localStorage.removeItem('railcompanion_passenger');
   localStorage.removeItem('railcompanion_assistant');
+  localStorage.removeItem('railcompanion_tte');
   sessionStorage.removeItem('railcompanion_active_view');
   showView('view-login');
 }
@@ -136,6 +176,15 @@ function loginAssistant(assistantData) {
   showView('view-assistant-portal');
   if (typeof window.initAssistantPortal === 'function') {
     window.initAssistantPortal(assistantData);
+  }
+}
+
+function loginTTE(tteData) {
+  AppState.currentTTE = tteData;
+  localStorage.setItem('railcompanion_tte', JSON.stringify(tteData));
+  showView('view-tte-portal');
+  if (typeof window.initTTEPortal === 'function') {
+    window.initTTEPortal(tteData);
   }
 }
 
@@ -192,10 +241,22 @@ function navigateToService(serviceKey) {
 
 // 7. Initialize DOM Event Listeners
 document.addEventListener('DOMContentLoaded', () => {
-  // Check if assistant or passenger already logged in
+  // Check if TTE, assistant, or passenger already logged in
+  const savedTTE = localStorage.getItem('railcompanion_tte');
   const savedAssistant = localStorage.getItem('railcompanion_assistant');
   const saved = localStorage.getItem('railcompanion_passenger');
-  if (savedAssistant) {
+  if (savedTTE) {
+    try {
+      const t = JSON.parse(savedTTE);
+      AppState.currentTTE = t;
+      showView('view-tte-portal');
+      setTimeout(() => {
+        if (typeof window.initTTEPortal === 'function') window.initTTEPortal(t);
+      }, 0);
+    } catch (e) {
+      showView('view-login');
+    }
+  } else if (savedAssistant) {
     try {
       const a = JSON.parse(savedAssistant);
       AppState.currentAssistant = a;
@@ -220,41 +281,48 @@ document.addEventListener('DOMContentLoaded', () => {
     showView('view-login');
   }
 
-  // Role Switcher Tabs (Passenger vs Coach Assistant)
+  // Role Switcher Tabs (Passenger vs Coach Assistant vs TTE)
   const tabPassenger = document.getElementById('tab-role-passenger');
   const tabAssistant = document.getElementById('tab-role-assistant');
+  const tabTTE = document.getElementById('tab-role-tte');
   const demoPassengerBox = document.getElementById('demo-passenger-box');
   const demoAssistantBox = document.getElementById('demo-assistant-box');
+  const demoTTEBox = document.getElementById('demo-tte-box');
   const loginHeading = document.getElementById('login-heading');
   const loginSubheading = document.getElementById('login-subheading');
   const loginUserInput = document.getElementById('login-username');
   const loginPwdInput = document.getElementById('login-password');
 
-  if (tabPassenger && tabAssistant) {
-    tabPassenger.addEventListener('click', () => {
-      AppState.loginRole = 'passenger';
-      tabPassenger.classList.add('active');
-      tabAssistant.classList.remove('active');
-      if (demoPassengerBox) demoPassengerBox.style.display = '';
-      if (demoAssistantBox) demoAssistantBox.style.display = 'none';
+  function setLoginTab(role) {
+    AppState.loginRole = role;
+    if (tabPassenger) tabPassenger.classList.toggle('active', role === 'passenger');
+    if (tabAssistant) tabAssistant.classList.toggle('active', role === 'assistant');
+    if (tabTTE) tabTTE.classList.toggle('active', role === 'tte');
+    if (demoPassengerBox) demoPassengerBox.style.display = role === 'passenger' ? '' : 'none';
+    if (demoAssistantBox) demoAssistantBox.style.display = role === 'assistant' ? '' : 'none';
+    if (demoTTEBox) demoTTEBox.style.display = role === 'tte' ? '' : 'none';
+
+    if (role === 'passenger') {
       if (loginHeading) loginHeading.textContent = 'Login to Your Account';
       if (loginSubheading) loginSubheading.textContent = 'Continue your rail journey with ease';
       if (loginUserInput) loginUserInput.value = 'Priya Singh';
       if (loginPwdInput) loginPwdInput.value = 'passenger123';
-    });
-
-    tabAssistant.addEventListener('click', () => {
-      AppState.loginRole = 'assistant';
-      tabAssistant.classList.add('active');
-      tabPassenger.classList.remove('active');
-      if (demoPassengerBox) demoPassengerBox.style.display = 'none';
-      if (demoAssistantBox) demoAssistantBox.style.display = '';
+    } else if (role === 'assistant') {
       if (loginHeading) loginHeading.textContent = 'Coach Assistant Login';
       if (loginSubheading) loginSubheading.textContent = 'Access your assigned coach duty & passenger tickets';
       if (loginUserInput) loginUserInput.value = 'Rajesh Kumar (ATT_S1_01)';
       if (loginPwdInput) loginPwdInput.value = 'staffduty@18102';
-    });
+    } else if (role === 'tte') {
+      if (loginHeading) loginHeading.textContent = 'TTE / Head TTE Login';
+      if (loginSubheading) loginSubheading.textContent = 'Monitor SLA-breached alerts & warn coach assistants';
+      if (loginUserInput) loginUserInput.value = 'TTE R.K. Sharma (TTE_SHARMA_S1)';
+      if (loginPwdInput) loginPwdInput.value = 'tteduty@18102';
+    }
   }
+
+  if (tabPassenger) tabPassenger.addEventListener('click', () => setLoginTab('passenger'));
+  if (tabAssistant) tabAssistant.addEventListener('click', () => setLoginTab('assistant'));
+  if (tabTTE) tabTTE.addEventListener('click', () => setLoginTab('tte'));
 
   // Login Form Submission
   const loginForm = document.getElementById('login-form');
@@ -268,6 +336,17 @@ document.addEventListener('DOMContentLoaded', () => {
           ? DEMO_ASSISTANTS.akash
           : DEMO_ASSISTANTS.rajesh;
         loginAssistant(matched);
+        return;
+      }
+
+      if (AppState.loginRole === 'tte') {
+        const lower = userInput.toLowerCase();
+        const matched = lower.includes('verma')
+          ? DEMO_TTES.verma
+          : lower.includes('head') || lower.includes('mishra')
+            ? DEMO_TTES.head
+            : DEMO_TTES.sharma;
+        loginTTE(matched);
         return;
       }
 
@@ -308,9 +387,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Quick TTE Buttons
+  document.querySelectorAll('[data-tte]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-tte');
+      if (DEMO_TTES[key]) {
+        loginTTE(DEMO_TTES[key]);
+      }
+    });
+  });
+
   const staffLogoutBtn = document.getElementById('staff-logout-btn');
   if (staffLogoutBtn) {
     staffLogoutBtn.addEventListener('click', logoutPassenger);
+  }
+
+  const tteLogoutBtn = document.getElementById('tte-logout-btn');
+  if (tteLogoutBtn) {
+    tteLogoutBtn.addEventListener('click', logoutPassenger);
   }
 
   // Login with IRCTC

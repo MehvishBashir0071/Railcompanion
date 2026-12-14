@@ -348,8 +348,19 @@
   // =========================================================================
   let categoriesLoaded = false;
 
+  function renderCoachAssistSeatSummary(p) {
+    const badge = document.getElementById('ca-pnr-badge');
+    const summary = document.getElementById('ca-seat-summary');
+    if (badge) badge.textContent = `PNR: ${p.pnr}`;
+    if (summary) {
+      summary.innerHTML =
+        `<strong>${esc(p.name)}</strong> • Train ${esc(p.trainNumber)} • Coach <strong>${esc(p.coachNumber)}</strong>, Berth <strong>${esc(p.berthNumber)} (${esc(p.berthType)})</strong> • Class: <strong>${esc(p.coachClass)}</strong>`;
+    }
+  }
+
   async function initCoachAssist() {
-    const p = getPassenger();
+    const p = await syncPassengerFromDB();
+    renderCoachAssistSeatSummary(p);
     document.getElementById('ca-queue-title').textContent = `My Assistance Tickets (${p.name})`;
 
     if (!categoriesLoaded) {
@@ -407,6 +418,7 @@
           </div>
           <div class="fsm-stepper">
             <span class="fsm-step done">✓ ASSIGNED</span>
+            <span class="fsm-step">OPEN</span>
             <span class="fsm-step">IN_PROGRESS</span>
             <span class="fsm-step">RESOLVED</span>
           </div>
@@ -419,6 +431,7 @@
 
   async function loadPassengerTickets() {
     const p = await syncPassengerFromDB();
+    renderCoachAssistSeatSummary(p);
     const listEl = document.getElementById('ca-queue-list');
     const refreshBtn = document.getElementById('ca-refresh-queue');
     const statusEl = document.getElementById('ca-refresh-status');
@@ -440,6 +453,7 @@
       listEl.innerHTML = myTickets.map((t) => {
         const status = t.status || 'ASSIGNED';
         const stepAssigned = 'done';
+        const stepOpen = status === 'OPEN' ? 'active' : (status === 'IN_PROGRESS' || status === 'RESOLVED' ? 'done' : '');
         const stepProgress = status === 'IN_PROGRESS' ? 'active' : (status === 'RESOLVED' ? 'done' : '');
         const stepResolved = status === 'RESOLVED' ? 'done' : '';
 
@@ -454,6 +468,7 @@
             </div>
             <div class="fsm-stepper">
               <span class="fsm-step ${stepAssigned}">✓ ASSIGNED</span>
+              <span class="fsm-step ${stepOpen}">OPEN</span>
               <span class="fsm-step ${stepProgress}">IN PROGRESS</span>
               <span class="fsm-step ${stepResolved}">RESOLVED</span>
             </div>
@@ -609,39 +624,132 @@
         const ticketNo = item.ticket_number || item.TicketNumber;
         const score = item.score ?? item.Score ?? 0;
         const cat = item.category || item.Category || 'SERVICE';
+        const priority = item.priority || 'MEDIUM';
         const status = item.status || item.Status || 'ASSIGNED';
         const berth = item.berth_number || item.BerthNumber || '—';
-        const desc = item.description || item.Description || '';
-        const pnr = item.pnr_number || item.PNRNumber || '';
+        const desc = item.description || item.Description || 'No description provided';
+        const pnr = item.pnr_number || item.PNRNumber || '—';
+        const passengerName = item.passenger_name || 'Passenger';
+        const staff = item.assigned_staff_id || currentStaffData.staffId;
+        const escalated = item.escalated_to_head_tte ? ' • 🚨 Escalated to Head TTE' : '';
+        const tteWarnHtml = item.tte_warning ? `
+          <div style="margin:6px 0 8px 0; padding:8px 12px; background:#FEF2F2; border:1px solid #FCA5A5; border-left:4px solid #DC2626; border-radius:8px; font-size:12.5px; color:#991B1B;">
+            <strong>🚨 TTE URGENT WARNING (${esc(item.tte_warning.tte_name || item.tte_warning.tte_id)} at ${esc(item.tte_warning.created_at || '')}):</strong>
+            ${esc(item.tte_warning.message)}
+          </div>` : '';
 
         return `
-          <div style="background:#FFFFFF; border:1px solid #C5D6EA; border-radius:12px; padding:14px 16px; margin-bottom:10px;">
+          <div style="background:#FFFFFF; border:1px solid ${item.tte_warning ? '#DC2626' : '#C5D6EA'}; border-radius:12px; padding:14px 16px; margin-bottom:10px;" data-card-ticket="${esc(ticketNo)}">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <strong style="color:var(--navy); font-size:14px;">#${esc(ticketNo)} • Berth ${esc(berth)} ${pnr ? `(PNR ${esc(pnr)})` : ''}</strong>
+              <strong style="color:var(--navy); font-size:14px;">#${esc(ticketNo)} • ${esc(passengerName)} • Berth ${esc(berth)} (PNR ${esc(pnr)})</strong>
               <span class="pill-badge ${score >= 90 ? 'pill-red' : 'pill-navy'}">Priority ${esc(score)} • ${esc(cat)}</span>
             </div>
+            ${tteWarnHtml}
             <div style="font-size:13px; color:var(--text-secondary); margin:6px 0 10px 0;">
-              ${desc ? `${esc(desc)} • ` : ''}Current Stage: <strong>${esc(status)}</strong>
+              Current Stage: <strong data-stage-label="${esc(ticketNo)}">${esc(status)}</strong>${esc(escalated)}
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button type="button" class="pill-badge pill-gold staff-fsm-btn" data-ticket="${esc(ticketNo)}" data-next="IN_PROGRESS" style="border:none; cursor:pointer; padding:6px 14px;">Start Resolving (In Progress)</button>
-              <button type="button" class="pill-badge pill-green staff-fsm-btn" data-ticket="${esc(ticketNo)}" data-next="RESOLVED" style="border:none; cursor:pointer; padding:6px 14px;">Mark Resolved ✓</button>
+              <button type="button" class="pill-badge pill-navy staff-open-btn" data-ticket="${esc(ticketNo)}" data-status="${esc(status)}" style="border:none; cursor:pointer; padding:6px 14px;">1. Open Ticket</button>
+              <button type="button" class="pill-badge pill-gold staff-progress-btn" data-ticket="${esc(ticketNo)}" data-status="${esc(status)}" style="border:none; cursor:pointer; padding:6px 14px;">2. Start Resolving (In Progress)</button>
+              <button type="button" class="pill-badge pill-green staff-resolve-btn" data-ticket="${esc(ticketNo)}" data-status="${esc(status)}" style="border:none; cursor:pointer; padding:6px 14px;">3. Mark Resolved ✓</button>
             </div>
+            <div id="staff-details-${esc(ticketNo)}" style="display:none; margin-top:10px; background:#F0F6FE; border:1px solid #B5CCE7; border-radius:10px; padding:12px 14px; font-size:13px; color:var(--navy);">
+              <div style="font-weight:700; margin-bottom:4px;">📋 Ticket Details — #${esc(ticketNo)}</div>
+              <div><strong>Raised By:</strong> ${esc(passengerName)} (PNR ${esc(pnr)}, Coach ${esc(currentStaffData.coachNumber)}, Berth ${esc(berth)})</div>
+              <div><strong>Category & Priority:</strong> ${esc(cat)} (${esc(priority)})</div>
+              <div><strong>Reason / Issue:</strong> ${esc(desc)}</div>
+              <div><strong>Assigned Staff:</strong> ${esc(staff)}</div>
+            </div>
+            <div id="staff-msg-${esc(ticketNo)}" style="margin-top:8px; font-size:12.5px;"></div>
           </div>`;
       }).join('');
 
-      listEl.querySelectorAll('.staff-fsm-btn').forEach((btn) => {
+      // 1. Open Ticket: Moves ASSIGNED -> OPEN (once) and toggles/shows the Ticket Details Box cleanly on every click
+      listEl.querySelectorAll('.staff-open-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const ticket_number = btn.getAttribute('data-ticket');
-          const status = btn.getAttribute('data-next');
+          const currStatus = btn.getAttribute('data-status');
+          const detailsBox = document.getElementById(`staff-details-${ticket_number}`);
+          const msgBox = document.getElementById(`staff-msg-${ticket_number}`);
+          if (detailsBox) detailsBox.style.display = 'block';
+
+          if (currStatus === 'ASSIGNED') {
+            try {
+              await apiFetch('/api/assist/transition', {
+                method: 'POST',
+                body: JSON.stringify({ ticket_number, status: 'OPEN', staff_id: currentStaffData.staffId }),
+              });
+              // Update local card stage & button statuses without hiding the details box
+              document.querySelector(`[data-stage-label="${ticket_number}"]`).textContent = 'OPEN';
+              document.querySelectorAll(`[data-ticket="${ticket_number}"]`).forEach((b) => b.setAttribute('data-status', 'OPEN'));
+              if (msgBox) msgBox.innerHTML = '<span style="color:#15803D; font-weight:600;">✓ Ticket opened (Stage: OPEN).</span>';
+            } catch (err) {
+              if (msgBox) msgBox.innerHTML = `<span style="color:#B91C1C;">${esc(err.message)}</span>`;
+            }
+          } else if (msgBox) {
+            msgBox.innerHTML = `<span style="color:#1E40AF; font-weight:600;">ℹ️ Showing ticket details (Current stage: ${esc(currStatus)}).</span>`;
+          }
+        });
+      });
+
+      // 2. Start Resolving: Moves OPEN -> IN_PROGRESS; friendly message if already IN_PROGRESS
+      listEl.querySelectorAll('.staff-progress-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const ticket_number = btn.getAttribute('data-ticket');
+          const currStatus = btn.getAttribute('data-status');
+          const msgBox = document.getElementById(`staff-msg-${ticket_number}`);
+
+          if (currStatus === 'IN_PROGRESS') {
+            if (msgBox) msgBox.innerHTML = '<span style="color:#B45309; font-weight:600;">ℹ️ This ticket is already IN_PROGRESS.</span>';
+            return;
+          }
+          if (currStatus === 'RESOLVED') {
+            if (msgBox) msgBox.innerHTML = '<span style="color:#15803D; font-weight:600;">✓ This ticket is already RESOLVED.</span>';
+            return;
+          }
+          if (currStatus === 'ASSIGNED') {
+            if (msgBox) msgBox.innerHTML = '<span style="color:#B45309; font-weight:600;">ℹ️ Please click "1. Open Ticket" first to inspect details before starting work.</span>';
+            return;
+          }
           try {
             await apiFetch('/api/assist/transition', {
               method: 'POST',
-              body: JSON.stringify({ ticket_number, status, staff_id: currentStaffData.staffId }),
+              body: JSON.stringify({ ticket_number, status: 'IN_PROGRESS', staff_id: currentStaffData.staffId }),
             });
-            loadAssistantQueue();
+            document.querySelector(`[data-stage-label="${ticket_number}"]`).textContent = 'IN_PROGRESS';
+            document.querySelectorAll(`[data-ticket="${ticket_number}"]`).forEach((b) => b.setAttribute('data-status', 'IN_PROGRESS'));
+            if (msgBox) msgBox.innerHTML = '<span style="color:#15803D; font-weight:600;">✓ Moved to IN_PROGRESS.</span>';
           } catch (err) {
-            alert(err.message);
+            if (msgBox) msgBox.innerHTML = `<span style="color:#B91C1C;">${esc(err.message)}</span>`;
+          }
+        });
+      });
+
+      // 3. Mark Resolved: Moves IN_PROGRESS -> RESOLVED; friendly message if already RESOLVED
+      listEl.querySelectorAll('.staff-resolve-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const ticket_number = btn.getAttribute('data-ticket');
+          const currStatus = btn.getAttribute('data-status');
+          const msgBox = document.getElementById(`staff-msg-${ticket_number}`);
+
+          if (currStatus === 'RESOLVED') {
+            if (msgBox) msgBox.innerHTML = '<span style="color:#15803D; font-weight:600;">✓ This ticket is already RESOLVED.</span>';
+            return;
+          }
+          if (currStatus !== 'IN_PROGRESS') {
+            if (msgBox) msgBox.innerHTML = `<span style="color:#B45309; font-weight:600;">ℹ️ Move the ticket through Open → Start Resolving before marking Resolved (current: ${esc(currStatus)}).</span>`;
+            return;
+          }
+          try {
+            await apiFetch('/api/assist/transition', {
+              method: 'POST',
+              body: JSON.stringify({ ticket_number, status: 'RESOLVED', staff_id: currentStaffData.staffId }),
+            });
+            document.querySelector(`[data-stage-label="${ticket_number}"]`).textContent = 'RESOLVED';
+            document.querySelectorAll(`[data-ticket="${ticket_number}"]`).forEach((b) => b.setAttribute('data-status', 'RESOLVED'));
+            if (msgBox) msgBox.innerHTML = '<span style="color:#15803D; font-weight:700;">🎉 Ticket marked RESOLVED! Click Refresh Queue to clear completed items.</span>';
+          } catch (err) {
+            if (msgBox) msgBox.innerHTML = `<span style="color:#B91C1C;">${esc(err.message)}</span>`;
           }
         });
       });
@@ -720,6 +828,9 @@
     const staffRefreshBtn = document.getElementById('staff-refresh-queue');
     if (staffRefreshBtn) staffRefreshBtn.addEventListener('click', loadAssistantQueue);
 
+    const tteRefreshBtn = document.getElementById('tte-refresh-queue');
+    if (tteRefreshBtn) tteRefreshBtn.addEventListener('click', loadTTEAlerts);
+
     // If page was reloaded while on a service sub-page, initialize that sub-page automatically
     if (typeof AppState !== 'undefined') {
       if (AppState.activeView === 'view-splitroute') initSplitRoute();
@@ -728,4 +839,139 @@
       if (AppState.activeView === 'view-vacantradar') initVacantRadar();
     }
   });
+
+  // =========================================================================
+  // 6. TTE / HEAD TTE SUPERVISION PORTAL
+  // =========================================================================
+  let currentTTEData = null;
+
+  window.initTTEPortal = function (tteData) {
+    currentTTEData = tteData || (typeof AppState !== 'undefined' && AppState.currentTTE);
+    if (!currentTTEData) return;
+
+    document.getElementById('tte-portal-name').textContent = `Welcome, ${currentTTEData.name}`;
+    document.getElementById('tte-portal-meta').textContent = `Train ${currentTTEData.trainNumber} • ${currentTTEData.coachesLabel} • Shift: ${currentTTEData.shiftHours}`;
+    document.getElementById('tte-detail-name').textContent = `${currentTTEData.name} (${currentTTEData.tteId})`;
+    document.getElementById('tte-detail-train').textContent = `${currentTTEData.trainNumber} — ${currentTTEData.trainName}`;
+    document.getElementById('tte-detail-coaches').textContent = currentTTEData.coachesLabel;
+    document.getElementById('tte-detail-shift').textContent = currentTTEData.shiftHours;
+
+    loadTTEAlerts();
+  };
+
+  async function loadTTEAlerts() {
+    if (!currentTTEData) return;
+    const listEl = document.getElementById('tte-queue-list');
+    const refreshBtn = document.getElementById('tte-refresh-queue');
+    const statusEl = document.getElementById('tte-refresh-status');
+
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '↻ Refreshing...';
+    }
+    listEl.innerHTML = '<div class="empty-state-msg">Loading SLA-breached & critical alerts...</div>';
+
+    try {
+      const coachesQuery = Array.isArray(currentTTEData.assignedCoaches)
+        ? currentTTEData.assignedCoaches.join(',')
+        : 'ALL';
+      const items = await apiFetch(`/api/assist/escalated?train_id=${encodeURIComponent(currentTTEData.trainId || 1)}&coaches=${encodeURIComponent(coachesQuery)}`);
+
+      if (statusEl) {
+        statusEl.textContent = `✓ Updated at ${new Date().toLocaleTimeString()} • ${Array.isArray(items) ? items.length : 0} active alert(s) for ${currentTTEData.coachesLabel}`;
+      }
+      if (!Array.isArray(items) || items.length === 0) {
+        listEl.innerHTML = `<div class="empty-state-msg">All clear! No unresolved SLA-breached or critical tickets in ${esc(currentTTEData.coachesLabel)}.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map((t) => {
+        const ticketNo = t.ticket_number;
+        const passengerName = t.passenger_name || 'Passenger';
+        const ageMins = t.created_at ? Math.max(0, Math.floor((Date.now() - new Date(t.created_at).getTime()) / 60000)) : 0;
+        const warnSent = t.tte_warning
+          ? `<div style="margin:6px 0; padding:6px 10px; background:#FFFBEB; border:1px solid #FCD34D; border-radius:8px; font-size:12px; color:#92400E;">⚠️ Warning sent at ${esc(t.tte_warning.created_at)}: "${esc(t.tte_warning.message)}"</div>`
+          : '';
+
+        return `
+          <div style="background:#FFFFFF; border:1px solid #FCA5A5; border-left:4px solid #DC2626; border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <strong style="color:var(--navy); font-size:14px;">#${esc(ticketNo)} • ${esc(passengerName)} • Coach ${esc(t.coach_number)}, Berth ${esc(t.berth_number)}</strong>
+              <span class="pill-badge pill-red">${esc(t.priority)} • ${esc(t.category)} • ${ageMins}m elapsed</span>
+            </div>
+            <div style="font-size:13px; color:var(--text-secondary); margin:6px 0;">
+              <strong>Stage:</strong> ${esc(t.status)} &nbsp;|&nbsp;
+              <strong>Assigned Staff:</strong> <span id="tte-staff-${esc(ticketNo)}">${esc(t.assigned_staff_id)} (${esc(t.assigned_staff_role)})</span>
+              ${t.escalated_to_head_tte ? ' &nbsp;|&nbsp; <strong style="color:#DC2626;">🚨 SLA BREACHED (>5m)</strong>' : ''}
+            </div>
+            <div style="font-size:13px; color:var(--navy); margin-bottom:8px;">
+              <strong>Issue:</strong> ${esc(t.description)}
+            </div>
+            ${warnSent}
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+              <input type="text" id="tte-warn-input-${esc(ticketNo)}" class="field-input" style="flex:1; min-width:220px; padding:6px 10px; font-size:12.5px;" placeholder="Strict note to assistant (e.g. Attend Berth ${esc(t.berth_number)} immediately!)" value="SLA breached — attend Coach ${esc(t.coach_number)} Berth ${esc(t.berth_number)} immediately!">
+              <button type="button" class="pill-badge pill-red tte-warn-btn" data-ticket="${esc(ticketNo)}" style="border:none; cursor:pointer; padding:7px 14px;">⚠️ Warn Assistant</button>
+              <select id="tte-reassign-select-${esc(ticketNo)}" class="field-select" style="width:auto; padding:6px 10px; font-size:12.5px;">
+                <option value="ATT_S1_01|COACH_ATTENDANT">Rajesh Kumar (ATT_S1_01)</option>
+                <option value="ATT_B1_01|COACH_ATTENDANT">Akash Sharma (ATT_B1_01)</option>
+                <option value="RPF_ESCORT_CMD|RPF_POLICE_ESCORT">RPF Escort (RPF_ESCORT_CMD)</option>
+                <option value="DOC_EMERGENCY_ONBOARD|TRAIN_DOCTOR">Onboard Doctor (DOC_EMERGENCY_ONBOARD)</option>
+              </select>
+              <button type="button" class="pill-badge pill-navy tte-reassign-btn" data-ticket="${esc(ticketNo)}" style="border:none; cursor:pointer; padding:7px 14px;">🔄 Reassign</button>
+            </div>
+            <div id="tte-msg-${esc(ticketNo)}" style="margin-top:8px; font-size:12.5px;"></div>
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('.tte-warn-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const ticket_number = btn.getAttribute('data-ticket');
+          const inputEl = document.getElementById(`tte-warn-input-${ticket_number}`);
+          const msgEl = document.getElementById(`tte-msg-${ticket_number}`);
+          const message = inputEl ? inputEl.value.trim() : '';
+          try {
+            await apiFetch('/api/assist/warn', {
+              method: 'POST',
+              body: JSON.stringify({
+                ticket_number,
+                tte_id: currentTTEData.tteId,
+                tte_name: currentTTEData.name,
+                message,
+              }),
+            });
+            if (msgEl) msgEl.innerHTML = '<span style="color:#15803D; font-weight:600;">✓ Urgent warning sent to Coach Assistant &amp; priority bumped!</span>';
+          } catch (err) {
+            if (msgEl) msgEl.innerHTML = `<span style="color:#B91C1C;">${esc(err.message)}</span>`;
+          }
+        });
+      });
+
+      listEl.querySelectorAll('.tte-reassign-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const ticket_number = btn.getAttribute('data-ticket');
+          const sel = document.getElementById(`tte-reassign-select-${ticket_number}`);
+          const msgEl = document.getElementById(`tte-msg-${ticket_number}`);
+          const [staff_id, staff_role] = (sel ? sel.value : 'ATT_S1_01|COACH_ATTENDANT').split('|');
+          try {
+            await apiFetch('/api/assist/reassign', {
+              method: 'POST',
+              body: JSON.stringify({ ticket_number, staff_id, staff_role }),
+            });
+            const staffSpan = document.getElementById(`tte-staff-${ticket_number}`);
+            if (staffSpan) staffSpan.textContent = `${staff_id} (${staff_role})`;
+            if (msgEl) msgEl.innerHTML = `<span style="color:#15803D; font-weight:600;">✓ Ticket reassigned to ${esc(staff_id)}.</span>`;
+          } catch (err) {
+            if (msgEl) msgEl.innerHTML = `<span style="color:#B91C1C;">${esc(err.message)}</span>`;
+          }
+        });
+      });
+    } catch (err) {
+      listEl.innerHTML = `<div class="empty-state-msg" style="color:#B91C1C;">Failed to load TTE alerts: ${esc(err.message)}</div>`;
+    } finally {
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '↻ Refresh Alerts';
+      }
+    }
+  }
 })();

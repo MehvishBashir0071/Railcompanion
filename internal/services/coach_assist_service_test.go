@@ -101,14 +101,21 @@ func TestCoachAssistServiceAndWatchdog(t *testing.T) {
 			t.Fatalf("Create request failed: %v", err)
 		}
 
-		// Test Invalid Transition: ASSIGNED -> CLOSED (Disallowed!)
-		_, err = svc.TransitionStatus(ctx, ticket.TicketNumber, "CLOSED", "")
+		// Test Invalid Transition: ASSIGNED -> IN_PROGRESS directly (Disallowed!)
+		_, err = svc.TransitionStatus(ctx, ticket.TicketNumber, "IN_PROGRESS", "")
 		if !errors.Is(err, services.ErrInvalidStateTransition) {
 			t.Fatalf("Expected ErrInvalidStateTransition, got %v", err)
 		}
-		t.Log("Edge case verified: Direct jump from ASSIGNED to CLOSED was blocked by FSM!")
+		t.Log("Edge case verified: Direct jump from ASSIGNED to IN_PROGRESS was blocked by FSM!")
 
-		// Valid Step 1: ASSIGNED -> IN_PROGRESS
+		// Valid Step 1: ASSIGNED -> OPEN
+		t0, err := svc.TransitionStatus(ctx, ticket.TicketNumber, "OPEN", "ELEC_01")
+		if err != nil || t0.Status != "OPEN" {
+			t.Fatalf("Transition to OPEN failed: %v", err)
+		}
+		t.Logf("Ticket %s moved to OPEN", t0.TicketNumber)
+
+		// Valid Step 2: OPEN -> IN_PROGRESS
 		t1, err := svc.TransitionStatus(ctx, ticket.TicketNumber, "IN_PROGRESS", "ELEC_01")
 		if err != nil || t1.Status != "IN_PROGRESS" {
 			t.Fatalf("Transition to IN_PROGRESS failed: %v", err)

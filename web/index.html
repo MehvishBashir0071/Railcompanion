@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RailCompanion — Travel Smart. Travel Better.</title>
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/style.css?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
@@ -43,10 +43,11 @@
 
       <!-- Card Form Body -->
       <div class="login-card-body">
-        <!-- Passenger vs Coach Assistant Login Switcher -->
+        <!-- Passenger vs Coach Assistant vs TTE Login Switcher -->
         <div class="login-role-tabs">
-          <button type="button" id="tab-role-passenger" class="btn-role-tab active">👤 Passenger Login</button>
-          <button type="button" id="tab-role-assistant" class="btn-role-tab">🪪 Coach Assistant Login</button>
+          <button type="button" id="tab-role-passenger" class="btn-role-tab active">👤 Passenger</button>
+          <button type="button" id="tab-role-assistant" class="btn-role-tab">🪪 Coach Assistant</button>
+          <button type="button" id="tab-role-tte" class="btn-role-tab">🛂 Head TTE / TTE</button>
         </div>
 
         <div class="form-title-group">
@@ -140,6 +141,18 @@
           <div class="demo-pills-row">
             <button type="button" class="btn-persona-pill" data-assistant="rajesh">🧑‍✈️ Rajesh Kumar (Coach S1)</button>
             <button type="button" class="btn-persona-pill" data-assistant="akash">🧑‍✈️ Akash Sharma (Coach B1)</button>
+          </div>
+        </div>
+
+        <!-- Quick 1-Click TTE / Head TTE Profiles (Shown when TTE Login tab is active) -->
+        <div id="demo-tte-box" class="demo-personas-box" style="display:none;">
+          <div class="demo-personas-title">
+            <span>🛂 1-Click TTE / Head TTE Duty Profiles:</span>
+          </div>
+          <div class="demo-pills-row">
+            <button type="button" class="btn-persona-pill" data-tte="sharma">🛂 TTE Sharma (Coaches S1, S2)</button>
+            <button type="button" class="btn-persona-pill" data-tte="verma">🛂 TTE Verma (Coaches B1, B2)</button>
+            <button type="button" class="btn-persona-pill" data-tte="head">⭐ Head TTE (All Coaches)</button>
           </div>
         </div>
 
@@ -612,6 +625,14 @@
         <button class="btn-back-services">← Back to Services</button>
       </div>
 
+      <div class="panel-card-bluish" id="ca-current-seat-card">
+        <div class="panel-heading">
+          <span>Your Active Coach & Berth</span>
+          <span class="pill-badge pill-navy" id="ca-pnr-badge">PNR: —</span>
+        </div>
+        <div id="ca-seat-summary" style="font-size: 14.5px; color: var(--navy); font-weight: 500;">Loading passenger berth...</div>
+      </div>
+
       <!-- 1-Tap Women's Safety SOS -->
       <div class="sos-alert-banner">
         <div>
@@ -746,7 +767,60 @@
     </div>
   </section>
 
-  <script src="/static/js/app.js"></script>
-  <script src="/static/js/modules.js"></script>
+  <!-- Subpage 6: TTE / Head TTE Supervision Portal -->
+  <section id="view-tte-portal" class="view subpage-shell">
+    <div class="subpage-container">
+      <div class="subpage-hero-card">
+        <div class="subpage-hero-left">
+          <div class="subpage-hero-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M14 18L32 8L50 18L46 24H18L14 18Z" fill="#0E2A47"/>
+              <rect x="18" y="22" width="28" height="4" fill="#DC2626"/>
+              <circle cx="32" cy="33" r="9" fill="#F3C69F"/>
+              <path d="M15 55C15 45 22 41 32 41C42 41 49 45 49 55V57H15V55Z" fill="#0E2A47"/>
+            </svg>
+          </div>
+          <div class="subpage-title-box">
+            <h2 id="tte-portal-name">TTE Supervision &amp; SLA Escalation Portal</h2>
+            <p id="tte-portal-meta">Train 18102 • Coaches S1, S2 • Shift: 06:00 AM – 06:00 PM</p>
+          </div>
+        </div>
+        <button type="button" id="tte-logout-btn" class="btn-back-services">Logout →</button>
+      </div>
+
+      <div class="panel-card-bluish">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
+          <div>
+            <div class="field-label">TTE Name &amp; ID</div>
+            <div id="tte-detail-name" style="font-weight:700; color:var(--navy); font-size:15px;">TTE R.K. Sharma (TTE_SHARMA_S1)</div>
+          </div>
+          <div>
+            <div class="field-label">Train Serving</div>
+            <div id="tte-detail-train" style="font-weight:700; color:var(--navy); font-size:15px;">18102 — Jammu Tawi - Ranchi Exp</div>
+          </div>
+          <div>
+            <div class="field-label">Responsible Coaches</div>
+            <div id="tte-detail-coaches" style="font-weight:700; color:#B91C1C; font-size:15px;">Coaches S1, S2</div>
+          </div>
+          <div>
+            <div class="field-label">Duty Shift Hours</div>
+            <div id="tte-detail-shift" style="font-weight:700; color:#15803D; font-size:15px;">06:00 AM – 06:00 PM (12 hrs)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card-icy">
+        <div class="panel-heading">
+          <span id="tte-queue-heading">🚨 Unresolved SLA-Breached &amp; Critical Alerts</span>
+          <button type="button" id="tte-refresh-queue" class="pill-badge pill-navy" style="border:none; cursor:pointer;">↻ Refresh Alerts</button>
+        </div>
+        <div id="tte-refresh-status" style="font-size:11.5px; color:#3B5370; margin-bottom:8px;"></div>
+        <div id="tte-queue-list" class="empty-state-msg">Loading escalated alerts...</div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/static/js/app.js?v=2"></script>
+  <script src="/static/js/modules.js?v=2"></script>
 </body>
 </html>

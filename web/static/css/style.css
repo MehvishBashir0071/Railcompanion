@@ -187,11 +187,11 @@ body {
   margin-bottom: 16px;
 }
 
-/* Role Switcher Tabs on Login (Passenger vs Coach Assistant) */
+/* Role Switcher Tabs on Login (Passenger vs Coach Assistant vs TTE) */
 .login-role-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
   background: #EDF3FA;
   padding: 5px;
   border-radius: 12px;

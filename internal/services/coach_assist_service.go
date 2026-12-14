@@ -8,6 +8,7 @@ import (
 	"railcompanion/internal/models"
 	"railcompanion/internal/repositories"
 	"strings"
+	"time"
 )
 
 var (
@@ -75,10 +76,10 @@ var CoachStaffRoster = map[string]struct {
 	StaffName string
 	Role      string
 }{
-	"B1": {StaffID: "ATT_AKASH_B1", StaffName: "Akash Kumar", Role: "COACH_ATTENDANT"},
+	"B1": {StaffID: "ATT_B1_01", StaffName: "Akash Sharma", Role: "COACH_ATTENDANT"},
 	"B2": {StaffID: "ATT_SURESH_B2", StaffName: "Suresh Patel", Role: "COACH_ATTENDANT"},
 	"A1": {StaffID: "ATT_VIKRAM_A1", StaffName: "Vikram Malhotra", Role: "COACH_ATTENDANT"},
-	"S1": {StaffID: "TTE_SHARMA_S1", StaffName: "R.K. Sharma", Role: "SECTION_TTE"},
+	"S1": {StaffID: "ATT_S1_01", StaffName: "Rajesh Kumar", Role: "COACH_ATTENDANT"},
 	"S2": {StaffID: "TTE_VERMA_S2", StaffName: "P.K. Verma", Role: "SECTION_TTE"},
 }
 
@@ -186,13 +187,13 @@ func (s *CoachAssistService) TransitionStatus(ctx context.Context, ticketNumber,
 	curr := strings.ToUpper(strings.TrimSpace(ticket.Status))
 	next := strings.ToUpper(strings.TrimSpace(newStatus))
 
-	// Finite State Machine Validation
+	// Finite State Machine Validation: ASSIGNED -> OPEN -> IN_PROGRESS -> RESOLVED -> CLOSED
 	valid := false
 	switch curr {
-	case "OPEN":
-		valid = (next == "ASSIGNED")
 	case "ASSIGNED":
-		valid = (next == "IN_PROGRESS" || next == "RESOLVED")
+		valid = (next == "OPEN")
+	case "OPEN":
+		valid = (next == "IN_PROGRESS")
 	case "IN_PROGRESS":
 		valid = (next == "RESOLVED")
 	case "RESOLVED":
@@ -216,6 +217,7 @@ func (s *CoachAssistService) TransitionStatus(ctx context.Context, ticketNumber,
 		// Clean up from Redis priority queue upon resolution
 		_ = s.pq.RemoveTicket(ctx, ticket.CoachNumber, ticket.TicketNumber)
 		_ = s.pq.RemoveEscalation(ctx, ticket.TrainID, ticket.TicketNumber)
+		_ = s.pq.ClearTTEWarning(ctx, ticket.TicketNumber)
 	}
 
 	return ticket, nil
@@ -224,4 +226,48 @@ func (s *CoachAssistService) TransitionStatus(ctx context.Context, ticketNumber,
 // GetCoachQueue returns all tickets in a coach sorted by emergency priority
 func (s *CoachAssistService) GetCoachQueue(ctx context.Context, coachNumber string) ([]cache.PriorityItem, error) {
 	return s.pq.GetCoachTickets(ctx, coachNumber, 50)
+}
+
+// WarnAssistant attaches an urgent TTE supervisory warning to a ticket and bumps its coach queue priority
+func (s *CoachAssistService) WarnAssistant(ctx context.Context, ticketNumber, tteID, tteName, message string) (*cache.TTEWarning, error) {
+	ticket, err := s.assistanceRepo.GetTicketByNumber(ctx, ticketNumber)
+	if err != nil {
+		return nil, err
+	}
+	if message == "" {
+		message = "SLA breached — resolve this passenger request immediately!"
+	}
+	warning := cache.TTEWarning{
+		TTEID:     tteID,
+		TTEName:   tteName,
+		Message:   message,
+		CreatedAt: time.Now().Format("15:04:05"),
+	}
+	if err := s.pq.SetTTEWarning(ctx, ticket.CoachNumber, ticket.TicketNumber, warning); err != nil {
+		return nil, err
+	}
+	return &warning, nil
+}
+
+// GetTTEWarning retrieves any active TTE warning for a ticket
+func (s *CoachAssistService) GetTTEWarning(ctx context.Context, ticketNumber string) *cache.TTEWarning {
+	w, err := s.pq.GetTTEWarning(ctx, ticketNumber)
+	if err != nil {
+		return nil
+	}
+	return w
+}
+
+// ReassignTicket allows a TTE to reassign an unresponsive ticket to backup staff
+func (s *CoachAssistService) ReassignTicket(ctx context.Context, ticketNumber, newStaffID, newStaffRole string) (*models.ServiceTicket, error) {
+	ticket, err := s.assistanceRepo.GetTicketByNumber(ctx, ticketNumber)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.assistanceRepo.UpdateTicketStatus(ctx, ticket.ID, ticket.Status, newStaffID, newStaffRole); err != nil {
+		return nil, err
+	}
+	ticket.AssignedStaffID = newStaffID
+	ticket.AssignedStaffRole = newStaffRole
+	return ticket, nil
 }

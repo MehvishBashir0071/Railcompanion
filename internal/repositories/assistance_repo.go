@@ -193,7 +193,7 @@ func (r *AssistanceRepository) GetSLAOverdueTickets(ctx context.Context, thresho
 		SET escalated_to_head_tte = TRUE
 		WHERE id IN (
 			SELECT id FROM service_tickets
-			WHERE status = 'OPEN' 
+			WHERE status IN ('OPEN', 'ASSIGNED')
 			  AND priority IN ('CRITICAL', 'HIGH')
 			  AND escalated_to_head_tte = FALSE
 			  AND created_at < NOW() - INTERVAL '%d minutes'
@@ -267,4 +267,11 @@ func (r *AssistanceRepository) GetTicketsByCoach(ctx context.Context, trainID in
 		tickets = append(tickets, t)
 	}
 	return tickets, rows.Err()
+}
+
+// GetPassengerNameByPNR looks up the passenger's name for a given PNR
+func (r *AssistanceRepository) GetPassengerNameByPNR(ctx context.Context, pnrNumber string) string {
+	var name string
+	_ = r.db.QueryRowContext(ctx, `SELECT COALESCE(passenger_name, '') FROM pnr_sessions WHERE pnr_number = $1`, strings.TrimSpace(pnrNumber)).Scan(&name)
+	return name
 }

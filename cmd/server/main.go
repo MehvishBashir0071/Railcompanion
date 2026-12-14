@@ -121,6 +121,8 @@ func main() {
 	mux.HandleFunc("/api/assist/coach", assistCtrl.GetCoachTickets)
 	mux.HandleFunc("/api/assist/escalated", assistCtrl.GetEscalatedTickets)
 	mux.HandleFunc("/api/assist/transition", assistCtrl.TransitionStatus)
+	mux.HandleFunc("/api/assist/warn", assistCtrl.WarnAssistant)
+	mux.HandleFunc("/api/assist/reassign", assistCtrl.ReassignTicket)
 
 	// Module 4: VacantRadar
 	mux.HandleFunc("/api/radar/vacancies", upgradeCtrl.ScanVacancies)

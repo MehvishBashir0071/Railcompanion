@@ -116,7 +116,15 @@ func TestAssistController(t *testing.T) {
 		}
 		t.Logf("Coach S1 Queue: %s", wCoach.Body.String())
 
-		// 5. Test POST /api/assist/transition to IN_PROGRESS
+		// 5. Test POST /api/assist/transition: ASSIGNED -> OPEN -> IN_PROGRESS
+		bodyOpen := []byte(`{"ticket_number":"` + ticketNum + `","status":"OPEN","staff_id":"RPF_PATROL_1"}`)
+		reqOpen := httptest.NewRequest(http.MethodPost, "/api/assist/transition", bytes.NewBuffer(bodyOpen))
+		wOpen := httptest.NewRecorder()
+		controller.TransitionStatus(wOpen, reqOpen)
+		if wOpen.Code != http.StatusOK {
+			t.Fatalf("Expected status 200 for OPEN, got %d: %s", wOpen.Code, wOpen.Body.String())
+		}
+
 		bodyProgress := []byte(`{"ticket_number":"` + ticketNum + `","status":"IN_PROGRESS","staff_id":"RPF_PATROL_1"}`)
 		reqProg := httptest.NewRequest(http.MethodPost, "/api/assist/transition", bytes.NewBuffer(bodyProgress))
 		wProg := httptest.NewRecorder()
@@ -124,7 +132,7 @@ func TestAssistController(t *testing.T) {
 		if wProg.Code != http.StatusOK {
 			t.Fatalf("Expected status 200 for IN_PROGRESS, got %d: %s", wProg.Code, wProg.Body.String())
 		}
-		t.Logf("Ticket %s transitioned to IN_PROGRESS by RPF officer", ticketNum)
+		t.Logf("Ticket %s transitioned OPEN -> IN_PROGRESS by RPF officer", ticketNum)
 
 		// 6. Test POST /api/assist/transition to RESOLVED
 		bodyResolve := []byte(`{"ticket_number":"` + ticketNum + `","status":"RESOLVED","staff_id":"RPF_PATROL_1"}`)

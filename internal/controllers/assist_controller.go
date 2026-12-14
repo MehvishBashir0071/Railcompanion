@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"railcompanion/internal/cache"
 	"railcompanion/internal/repositories"
 	"railcompanion/internal/services"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // AssistController handles HTTP REST endpoints for the CoachAssist service desk
@@ -120,7 +123,86 @@ func (c *AssistController) GetCoachTickets(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	jsonResponse(w, http.StatusOK, items)
+	// Enrich Redis priority queue items with live PostgreSQL status & details
+	type enrichedQueueItem struct {
+		TicketNumber       string            `json:"ticket_number"`
+		Score              float64           `json:"score"`
+		PNRNumber          string            `json:"pnr_number"`
+		PassengerName      string            `json:"passenger_name"`
+		CoachNumber        string            `json:"coach_number"`
+		BerthNumber        int               `json:"berth_number"`
+		Category           string            `json:"category"`
+		Priority           string            `json:"priority"`
+		Description        string            `json:"description"`
+		Status             string            `json:"status"`
+		AssignedStaffID    string            `json:"assigned_staff_id"`
+		EscalatedToHeadTTE bool              `json:"escalated_to_head_tte"`
+		TTEWarning         *cache.TTEWarning `json:"tte_warning,omitempty"`
+	}
+
+	enriched := make([]enrichedQueueItem, 0, len(items))
+	seen := make(map[string]bool)
+	for _, item := range items {
+		row := enrichedQueueItem{
+			TicketNumber: item.TicketNumber,
+			Score:        item.Score,
+			CoachNumber:  coach,
+			Status:       "ASSIGNED",
+		}
+		if t, dbErr := c.assistanceRepo.GetTicketByNumber(r.Context(), item.TicketNumber); dbErr == nil && t != nil {
+			if t.Status == "RESOLVED" || t.Status == "CLOSED" {
+				continue
+			}
+			row.PNRNumber = t.PNRNumber
+			row.PassengerName = c.assistanceRepo.GetPassengerNameByPNR(r.Context(), t.PNRNumber)
+			row.CoachNumber = t.CoachNumber
+			row.BerthNumber = t.BerthNumber
+			row.Category = t.Category
+			row.Priority = t.Priority
+			row.Description = t.Description
+			row.Status = t.Status
+			row.AssignedStaffID = t.AssignedStaffID
+			row.EscalatedToHeadTTE = t.EscalatedToHeadTTE
+		}
+		row.TTEWarning = c.assistService.GetTTEWarning(r.Context(), row.TicketNumber)
+		seen[item.TicketNumber] = true
+		enriched = append(enriched, row)
+	}
+
+	// Self-healing fallback: also include any active PostgreSQL tickets for this coach if Redis was flushed
+	if dbTickets, dbErr := c.assistanceRepo.GetTicketsByCoach(r.Context(), 1, coach, ""); dbErr == nil {
+		cats := c.assistService.GetCategories()
+		for _, t := range dbTickets {
+			if seen[t.TicketNumber] || t.Status == "RESOLVED" || t.Status == "CLOSED" {
+				continue
+			}
+			score := 20.0
+			if cfg, ok := cats[t.Category]; ok {
+				score = cfg.Score
+			}
+			enriched = append(enriched, enrichedQueueItem{
+				TicketNumber:       t.TicketNumber,
+				Score:              score,
+				PNRNumber:          t.PNRNumber,
+				PassengerName:      c.assistanceRepo.GetPassengerNameByPNR(r.Context(), t.PNRNumber),
+				CoachNumber:        t.CoachNumber,
+				BerthNumber:        t.BerthNumber,
+				Category:           t.Category,
+				Priority:           t.Priority,
+				Description:        t.Description,
+				Status:             t.Status,
+				AssignedStaffID:    t.AssignedStaffID,
+				EscalatedToHeadTTE: t.EscalatedToHeadTTE,
+				TTEWarning:         c.assistService.GetTTEWarning(r.Context(), t.TicketNumber),
+			})
+		}
+	}
+
+	sort.Slice(enriched, func(i, j int) bool {
+		return enriched[i].Score > enriched[j].Score
+	})
+
+	jsonResponse(w, http.StatusOK, enriched)
 }
 
 // GetEscalatedTickets handles GET /api/assist/escalated?train_id=1 - Head TTE emergency alerts
@@ -137,21 +219,154 @@ func (c *AssistController) GetEscalatedTickets(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Fetch unaddressed escalated tickets from database
-	tickets, err := c.assistanceRepo.GetTicketsByTrain(r.Context(), trainID, "OPEN")
+	// Optional coach-wise filter for TTEs (e.g. ?coaches=S1,S2)
+	coachesParam := strings.TrimSpace(r.URL.Query().Get("coaches"))
+	coachFilter := make(map[string]bool)
+	if coachesParam != "" && strings.ToUpper(coachesParam) != "ALL" {
+		for _, ch := range strings.Split(coachesParam, ",") {
+			trimmed := strings.ToUpper(strings.TrimSpace(ch))
+			if trimmed != "" {
+				coachFilter[trimmed] = true
+			}
+		}
+	}
+
+	// Fetch unaddressed escalated/critical tickets from database (ASSIGNED, OPEN, or IN_PROGRESS)
+	tickets, err := c.assistanceRepo.GetTicketsByTrain(r.Context(), trainID, "")
 	if err != nil {
 		jsonResponse(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 
-	var escalated []any
+	type escalatedTicketView struct {
+		ID                 int               `json:"id"`
+		TicketNumber       string            `json:"ticket_number"`
+		PNRNumber          string            `json:"pnr_number"`
+		PassengerName      string            `json:"passenger_name"`
+		TrainID            int               `json:"train_id"`
+		CoachNumber        string            `json:"coach_number"`
+		BerthNumber        int               `json:"berth_number"`
+		Category           string            `json:"category"`
+		Priority           string            `json:"priority"`
+		Description        string            `json:"description"`
+		Status             string            `json:"status"`
+		AssignedStaffID    string            `json:"assigned_staff_id"`
+		AssignedStaffRole  string            `json:"assigned_staff_role"`
+		CreatedAt          time.Time         `json:"created_at"`
+		EscalatedToHeadTTE bool              `json:"escalated_to_head_tte"`
+		TTEWarning         *cache.TTEWarning `json:"tte_warning,omitempty"`
+	}
+
+	escalated := make([]escalatedTicketView, 0)
 	for _, t := range tickets {
-		if t.EscalatedToHeadTTE || t.Priority == "CRITICAL" {
-			escalated = append(escalated, t)
+		if len(coachFilter) > 0 && !coachFilter[strings.ToUpper(t.CoachNumber)] {
+			continue
+		}
+		if t.Status != "RESOLVED" && t.Status != "CLOSED" && (t.EscalatedToHeadTTE || t.Priority == "CRITICAL") {
+			escalated = append(escalated, escalatedTicketView{
+				ID:                 t.ID,
+				TicketNumber:       t.TicketNumber,
+				PNRNumber:          t.PNRNumber,
+				PassengerName:      c.assistanceRepo.GetPassengerNameByPNR(r.Context(), t.PNRNumber),
+				TrainID:            t.TrainID,
+				CoachNumber:        t.CoachNumber,
+				BerthNumber:        t.BerthNumber,
+				Category:           t.Category,
+				Priority:           t.Priority,
+				Description:        t.Description,
+				Status:             t.Status,
+				AssignedStaffID:    t.AssignedStaffID,
+				AssignedStaffRole:  t.AssignedStaffRole,
+				CreatedAt:          t.CreatedAt,
+				EscalatedToHeadTTE: t.EscalatedToHeadTTE,
+				TTEWarning:         c.assistService.GetTTEWarning(r.Context(), t.TicketNumber),
+			})
 		}
 	}
 
 	jsonResponse(w, http.StatusOK, escalated)
+}
+
+type WarnAssistantRequest struct {
+	TicketNumber string `json:"ticket_number"`
+	TTEID        string `json:"tte_id"`
+	TTEName      string `json:"tte_name"`
+	Message      string `json:"message"`
+}
+
+// WarnAssistant handles POST /api/assist/warn - TTE sends an urgent warning to the assigned Coach Assistant
+func (c *AssistController) WarnAssistant(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonResponse(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+
+	var req WarnAssistantRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonResponse(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON payload"})
+		return
+	}
+
+	req.TicketNumber = strings.TrimSpace(req.TicketNumber)
+	if req.TicketNumber == "" {
+		jsonResponse(w, http.StatusBadRequest, map[string]string{"error": "ticket_number is required"})
+		return
+	}
+
+	warning, err := c.assistService.WarnAssistant(r.Context(), req.TicketNumber, strings.TrimSpace(req.TTEID), strings.TrimSpace(req.TTEName), strings.TrimSpace(req.Message))
+	if err != nil {
+		if errors.Is(err, repositories.ErrTicketNotFound) {
+			jsonResponse(w, http.StatusNotFound, map[string]string{"error": "ticket not found"})
+			return
+		}
+		jsonResponse(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	jsonResponse(w, http.StatusOK, warning)
+}
+
+type ReassignTicketRequest struct {
+	TicketNumber string `json:"ticket_number"`
+	StaffID      string `json:"staff_id"`
+	StaffRole    string `json:"staff_role"`
+}
+
+// ReassignTicket handles POST /api/assist/reassign - TTE reassigns an unresponsive ticket to backup staff
+func (c *AssistController) ReassignTicket(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonResponse(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+
+	var req ReassignTicketRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonResponse(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON payload"})
+		return
+	}
+
+	req.TicketNumber = strings.TrimSpace(req.TicketNumber)
+	req.StaffID = strings.TrimSpace(req.StaffID)
+	req.StaffRole = strings.TrimSpace(req.StaffRole)
+	if req.TicketNumber == "" || req.StaffID == "" {
+		jsonResponse(w, http.StatusBadRequest, map[string]string{"error": "ticket_number and staff_id are required"})
+		return
+	}
+	if req.StaffRole == "" {
+		req.StaffRole = "BACKUP_STAFF"
+	}
+
+	updated, err := c.assistService.ReassignTicket(r.Context(), req.TicketNumber, req.StaffID, req.StaffRole)
+	if err != nil {
+		if errors.Is(err, repositories.ErrTicketNotFound) {
+			jsonResponse(w, http.StatusNotFound, map[string]string{"error": "ticket not found"})
+			return
+		}
+		jsonResponse(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	jsonResponse(w, http.StatusOK, updated)
 }
 
 type TransitionStatusRequest struct {
