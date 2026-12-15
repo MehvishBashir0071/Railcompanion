@@ -67,23 +67,43 @@ flowchart TB
 - **CoachAssist & TTE:** `POST /api/assist/tickets` → `201 Created` | `GET /api/assist/coach?coach=S1` → `200 OK` | `GET /api/assist/escalated?train_id=1&coaches=S1,S2` → `200 OK` | `POST /api/assist/transition` | `POST /api/assist/warn` | `POST /api/assist/reassign` → `200 OK`
 - **VacantRadar:** `GET /api/radar/vacancies?pnr=8291038472&class=3A` → `200 OK` | `POST /api/radar/upgrade` → `200 OK`
 
-### End-to-End Request Workflows
+### End-to-End Request Workflows (Service-by-Service)
 
-#### Path A: BerthSwap (Concurrent Match + OTP + Atomic Swap)
+#### ⚡ Shared Engine for Service 1 & Service 4: 64-Bit Bitmask (`uint64`)
+Instead of running slow SQL `JOIN` queries across every intermediate station stop, each berth's occupancy across up to **64 stations** is packed into **one `uint64` integer (8 bytes)**:
+- **Memory & Speed:**
+  - `1` seat = `8 bytes` → `72` berths (1 coach) = `72` CPU `AND` operations (**~0.5 ns/op**).
+  - `1,400` seats (1 full train) ≈ **11.2 KB**; `5,000` trains ≈ **56 MB** (easily fits in RAM).
+- **How It Works (Simple Example):**
+  - **Seat Occupancy Mask (`seatMask`):** Bit `i = 1` if occupied between station `i → i+1`, `0` if free.  
+    Example: Seat booked for hops `0→1` and `1→2` → `000011` (`3`).
+  - **Request Mask (`reqMask`):** `SegmentMask(fromIdx, toIdx)` sets bits `fromIdx..toIdx-1` to `1`.  
+    Example: Passenger wants hops `2→4` → `001100` (`12`).
+  - **Availability Check (`AND`):** `(seatMask & reqMask) == 0` → `000011 & 001100 = 0` → **Available!** (If `!= 0`, there is an overlap → **Occupied**).
+
+#### Service 1: SplitRoute (Direct + 2-Hop BFS + Bitmask)
+1. **Direct Route Check:** `GET /api/routes/split?from=DDU&to=RNC&date=2026-11-28` first checks if any single train connects `from → to` (`fromIdx < toIdx`), then counts free berths using `(seatMask & reqMask) == 0`.
+2. **2-Hop BFS Intermediate Junction:** Builds an in-memory adjacency list (`adjMap[fromStationID]`) of all train segments, explores **Hop 1** (`origin → junction`) and **Hop 2** (`junction → destination`), and keeps valid transfers with a **60 to 360 minute (1–6 hr) layover** (e.g., `DDU → CNB` on `12423`, then `CNB → RNC` on `18102`).
+3. **Bitmask Seat Count & Rank:** Runs the `uint64` bitmask check independently on **Leg 1** and **Leg 2**, then sorts fully `AVAILABLE` itineraries to the top by fastest total duration.
+
+#### Service 4: VacantRadar (Mid-Journey AC Upgrade + Bitmask Flip + EFT)
+1. **Scan Vacancies:** `GET /api/radar/vacancies?pnr=8291038472&class=3A` computes `reqMask` for the passenger's remaining stretch (`fromIdx → toIdx`), scans target AC berths (`3A`/`2A`) with `(seatMask & reqMask) == 0`, and calculates the **IRCTC telescopic fare difference** (min ₹50).
+2. **Atomic Lock & Bitmask Flip:** `POST /api/radar/upgrade` opens a PostgreSQL transaction, locks `pnr_sessions` and `berth_allocations` (`FOR UPDATE`), re-verifies `(seatMask & reqMask) == 0`, then:
+   - **New AC Berth:** `Occupy` (`seatMask | reqMask`) flips remaining hops to `1`.
+   - **Old Berth:** `Release` (`seatMask & ^reqMask`) flips remaining hops back to `0` so another passenger can use it.
+3. **Digital EFT Receipt:** Updates `pnr_sessions` (`UPGRADED`), commits, and returns an official **Digital EFT Receipt** (`EFT-UPG-...`) scoped to that passenger's PNR.
+
+#### Service 2: BerthSwap (2/3-Way DFS + Redis `SETNX` + OTP + Atomic Swap)
 1. **Submit Request:** Passenger submits `POST /api/swaps/request` → saved in PostgreSQL as `PENDING` (`201 Created`).
 2. **Graph Match:** Service runs **2-way SQL match** or **3-way circular DFS** over pending requests.
 3. **Hold Lease + OTP:** On match, Redis acquires **`SETNX` 5-minute hold leases** on the berths and stores a **6-digit OTP** (`TTL 5m`).
 4. **Confirm & Commit:** Passenger submits `POST /api/swaps/confirm` with OTP → Server verifies OTP in Redis → opens PostgreSQL transaction, locks rows in **deterministic ascending ID order** (`SELECT ... FOR UPDATE`), swaps `pnr_sessions` berths, marks requests `COMPLETED`, and deletes Redis holds (`200 OK`).
 
-#### Path B: CoachAssist + SLA Watchdog + TTE Supervision
+#### Service 3: CoachAssist + SLA Watchdog + TTE Supervision
 1. **Raise & Auto-Assign:** Passenger triggers `POST /api/assist/tickets` → Server maps coach/category to staff (e.g. `ATT_S1_01` or `RPF_ESCORT_CMD`), writes to PostgreSQL (`ASSIGNED`), and pushes into Redis Sorted Set `tickets:coach:S1` scored `10`–`100`.
 2. **4-Stage FSM:** Coach Assistant opens (`OPEN`), starts (`IN_PROGRESS`), and resolves (`RESOLVED`) via `POST /api/assist/transition`, removing the ticket from Redis on completion.
 3. **SLA Breach (>5m):** Background **Watchdog Goroutine** ticks every `30s`, flags overdue `ASSIGNED`/`OPEN` tickets (`escalated_to_head_tte = TRUE`), and routes them to `tickets:escalated:train:1`.
 4. **TTE Supervision:** Coach TTE views `GET /api/assist/escalated?coaches=S1,S2` and sends **⚠️ Warn Assistant** (`POST /api/assist/warn`, bumping coach priority `+50` and showing a red alert banner on the assistant's card) or **🔄 Reassign** (`POST /api/assist/reassign`).
-
-#### Path C: SplitRoute & VacantRadar (Bitmask Engine)
-1. **SplitRoute:** `GET /api/routes/split` runs 2-Hop BFS across `train_schedule_stations` and checks `(berth_mask & req_mask) == 0` in memory.
-2. **VacantRadar:** `GET /api/radar/vacancies` scans remaining journey legs via `uint64` bitmask, computes official telescopic AC fare difference, and `POST /api/radar/upgrade` atomically updates `berth_allocations` + `pnr_sessions` and issues a **Digital EFT** (`200 OK`).
 
 ---
 

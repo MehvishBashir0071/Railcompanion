@@ -487,12 +487,33 @@
   // =========================================================================
   // MODULE 4: UPGRADE YOUR SEAT (VACANTRADAR)
   // =========================================================================
+  const eftReceiptsByPNR = {};
+
+  function renderEFTReceipt(p, pass, targetClass) {
+    return `
+      <div class="eft-boarding-pass">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong style="font-size:16px; color:#065F46;">🎉 Official Digital EFT Receipt #${esc(pass.eft_receipt_number || pass.receipt_number)}</strong>
+          <span class="pill-badge pill-green">UPGRADED & CONFIRMED</span>
+        </div>
+        <div style="margin-top:8px; font-size:14px; color:#064E3B;">
+          Passenger: <strong>${esc(pass.passenger_name || p.name)}</strong> • New Seat: <strong>Coach ${esc(pass.new_coach)}, Berth ${esc(pass.new_berth)} (${esc(pass.new_coach_class || targetClass)})</strong> • Total Paid: <strong>₹${esc(pass.upgrade_fare_paid ?? pass.total_paid ?? pass.upgrade_fare)}</strong>
+        </div>
+      </div>`;
+  }
+
   async function initVacantRadar() {
     const p = await syncPassengerFromDB();
     document.getElementById('vr-journey-summary').textContent =
       `${p.name} • Current Seat: Coach ${p.coachNumber}-${p.berthNumber} (${p.coachClass}) • ${p.fromStation} → ${p.toStation}`;
+    const eftEl = document.getElementById('vr-eft-receipt');
+    if (eftEl) {
+      eftEl.innerHTML = eftReceiptsByPNR[p.pnr] || '';
+    }
     if (p.coachClass === '3A') {
       document.getElementById('vr-target-class').value = '2A';
+    } else if (p.coachClass === 'SL') {
+      document.getElementById('vr-target-class').value = '3A';
     }
     scanVacancies();
   }
@@ -547,16 +568,9 @@
               method: 'POST',
               body: JSON.stringify({ pnr_number: p.pnr, target_berth_id: berthId }),
             });
-            document.getElementById('vr-eft-receipt').innerHTML = `
-              <div class="eft-boarding-pass">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                  <strong style="font-size:16px; color:#065F46;">🎉 Official Digital EFT Receipt #${esc(pass.eft_receipt_number || pass.receipt_number)}</strong>
-                  <span class="pill-badge pill-green">UPGRADED & CONFIRMED</span>
-                </div>
-                <div style="margin-top:8px; font-size:14px; color:#064E3B;">
-                  Passenger: <strong>${esc(pass.passenger_name || p.name)}</strong> • New Seat: <strong>Coach ${esc(pass.new_coach)}, Berth ${esc(pass.new_berth)} (${esc(pass.new_coach_class || targetClass)})</strong> • Total Paid: <strong>₹${esc(pass.upgrade_fare_paid ?? pass.total_paid ?? pass.upgrade_fare)}</strong>
-                </div>
-              </div>`;
+            const receiptHtml = renderEFTReceipt(p, pass, targetClass);
+            eftReceiptsByPNR[p.pnr] = receiptHtml;
+            document.getElementById('vr-eft-receipt').innerHTML = receiptHtml;
             scanVacancies();
           } catch (err) {
             alert(`Upgrade failed: ${err.message}`);

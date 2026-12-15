@@ -167,6 +167,8 @@ function logoutPassenger() {
   localStorage.removeItem('railcompanion_assistant');
   localStorage.removeItem('railcompanion_tte');
   sessionStorage.removeItem('railcompanion_active_view');
+  const eftEl = document.getElementById('vr-eft-receipt');
+  if (eftEl) eftEl.innerHTML = '';
   showView('view-login');
 }
 
